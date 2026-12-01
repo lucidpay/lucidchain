@@ -7,6 +7,6 @@ jq -n --arg vk "$VK" --arg gov "$GOV" '{
     description: "zkgeo batch geofence (dev)",
     verification_key: $vk, verification_gas: "500000"
   }],
-  metadata: "", deposit: "10000000stake",
+  metadata: "", deposit: "10000000uxlcd",
   title: "Register zkgeo verifier", summary: "Dev registration", expedited: false
 }' > proposal.json

@@ -73,7 +73,7 @@ func newConcSettler(b facilitator.Broadcaster) *facilitator.Settler {
 	v := &facilitator.Verifier{
 		Policy: facilitator.Policy{
 			Network:         concNetwork,
-			Asset:           "ucheck",
+			Asset:           "uxlcd",
 			AllowedKeyTypes: map[string]bool{concKeyType: true},
 			MinRemaining:    5 * time.Second,
 			MaxWindow:       5 * time.Minute,
@@ -81,7 +81,7 @@ func newConcSettler(b facilitator.Broadcaster) *facilitator.Settler {
 		},
 		Parser: concParser{tx: facilitator.ParsedTx{
 			MsgCount: 1, MsgTypeURL: facilitator.MsgSendTypeURL,
-			From: "cosmos1payer", To: "cosmos1payee", Denom: "ucheck", Amount: big.NewInt(1000),
+			From: "cosmos1payer", To: "cosmos1payee", Denom: "uxlcd", Amount: big.NewInt(1000),
 			Signer: "cosmos1payer", SignerKeyType: concKeyType, SignerCount: 1,
 			Memo: "x402:abc", Unordered: true, Sequence: 0,
 			TimeoutTimestamp: now.Add(30 * time.Second),
@@ -111,7 +111,7 @@ func concRequest() (facilitator.SettleRequest, []byte) {
 			},
 		},
 		PaymentRequirements: facilitator.PaymentRequirements{
-			Scheme: "exact", Network: concNetwork, Amount: "1000", Asset: "ucheck",
+			Scheme: "exact", Network: concNetwork, Amount: "1000", Asset: "uxlcd",
 			PayTo: "cosmos1payee", MaxTimeoutSeconds: 60,
 			Extra: facilitator.RequirementsExtra{Flow: "send"},
 		},

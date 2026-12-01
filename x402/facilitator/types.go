@@ -27,7 +27,7 @@ type PaymentRequirements struct {
 	Scheme            string            `json:"scheme"`
 	Network           string            `json:"network"` // CAIP-2, e.g. "cosmos:my-testnet-1"
 	Amount            string            `json:"amount"`  // integer string in base-denom units
-	Asset             string            `json:"asset"`   // base denom, e.g. "ucheck"
+	Asset             string            `json:"asset"`   // base denom, e.g. "uxlcd"
 	PayTo             string            `json:"payTo"`   // bech32 address
 	MaxTimeoutSeconds int64             `json:"maxTimeoutSeconds"`
 	Extra             RequirementsExtra `json:"extra"`

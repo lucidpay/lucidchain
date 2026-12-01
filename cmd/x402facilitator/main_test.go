@@ -57,7 +57,7 @@ func payment() string {
 			},
 		},
 		PaymentRequirements: facilitator.PaymentRequirements{
-			Scheme: "exact", Network: "cosmos:my-testnet-1", Amount: "1000", Asset: "ucheck",
+			Scheme: "exact", Network: "cosmos:my-testnet-1", Amount: "1000", Asset: "uxlcd",
 			PayTo: "cosmos1payee", MaxTimeoutSeconds: 60,
 		},
 	}

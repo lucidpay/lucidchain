@@ -19,7 +19,7 @@ set -euo pipefail
 BIN=${BIN:-lucidchaind}
 CHAIN=${CHAIN:-my-testnet-1}            # must equal the chain-id in the facilitator's network
 NODE=${NODE:-tcp://localhost:26657}
-DENOM=${DENOM:-ucheck}
+DENOM=${DENOM:-uxlcd}
 AMOUNT=${AMOUNT:-1000}
 FAC=${FAC:-http://localhost:8402}       # facilitator listen address
 TOKEN=${X402_FACILITATOR_TOKEN:-}

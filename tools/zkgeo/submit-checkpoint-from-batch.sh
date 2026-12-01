@@ -11,7 +11,7 @@
 #   BATCH=$PWD/batch.json   RECORDS_DEPTH=5 (must match the circuit)
 #   SC=hospitality-platform-01   SEQ=<latest+1>   (state_root is derived from the anchor)
 #   POINTER=ipfs://test-checkpoint-<SEQ>   SIGNER_SET_VERSION=1
-#   FROM=validator   CHAIN_ID=my-testnet-1   GAS_PRICES=0.025stake
+#   FROM=validator   CHAIN_ID=my-testnet-1   GAS_PRICES=0.025uxlcd
 #   SIGN=$HOME/tools/signcheckpoint/signcheckpoint   BIN=lucidchaind
 #   DRY_RUN=1       print the submit command and stop
 set -euo pipefail
@@ -25,7 +25,7 @@ FROM="${FROM:-validator}"
 BATCH="${BATCH:-$PWD/batch.json}"
 RECORDS_DEPTH="${RECORDS_DEPTH:-5}"
 SIGNER_SET_VERSION="${SIGNER_SET_VERSION:-1}"
-GAS_PRICES="${GAS_PRICES:-0.025stake}"
+GAS_PRICES="${GAS_PRICES:-0.025uxlcd}"
 SIGN="${SIGN:-$HOME/tools/signcheckpoint/signcheckpoint}"
 TX_TIMEOUT="${TX_TIMEOUT:-60}"
 DRY_RUN="${DRY_RUN:-0}"

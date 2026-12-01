@@ -62,7 +62,7 @@ func (f *fakeBroadcaster) TxResult(context.Context, string) (bool, uint32, strin
 func goodTx() *ParsedTx {
 	return &ParsedTx{
 		MsgCount: 1, MsgTypeURL: MsgSendTypeURL, SignerCount: 1,
-		From: "chain1payer", To: "chain1payee", Denom: "ucheck", Amount: big.NewInt(1000),
+		From: "chain1payer", To: "chain1payee", Denom: "uxlcd", Amount: big.NewInt(1000),
 		Signer: "chain1payer", SignerKeyType: secp,
 		Memo: "x402:pay-1", Unordered: true, Sequence: 0,
 		TimeoutTimestamp: t0.Add(30 * time.Second),
@@ -78,7 +78,7 @@ func goodReq() VerifyRequest {
 				Tx: base64.StdEncoding.EncodeToString([]byte("signed-tx-bytes"))},
 		},
 		PaymentRequirements: PaymentRequirements{
-			Scheme: SchemeExact, Network: "cosmos:test-1", Amount: "1000", Asset: "ucheck",
+			Scheme: SchemeExact, Network: "cosmos:test-1", Amount: "1000", Asset: "uxlcd",
 			PayTo: "chain1payee", MaxTimeoutSeconds: 60,
 			Extra: RequirementsExtra{Flow: FlowSend, PaymentID: "pay-1"},
 		},
@@ -88,7 +88,7 @@ func goodReq() VerifyRequest {
 func newVerifier(tx *ParsedTx, chain fakeChain, sig fakeSig) *Verifier {
 	return &Verifier{
 		Policy: Policy{
-			Network: "cosmos:test-1", Asset: "ucheck",
+			Network: "cosmos:test-1", Asset: "uxlcd",
 			AllowedKeyTypes: map[string]bool{secp: true, mldsa: true},
 			MinRemaining:    5 * time.Second, MaxWindow: 120 * time.Second,
 			MemoPrefix: "x402:", MinFeeBalance: big.NewInt(50),

@@ -10,14 +10,14 @@
 #                                                  # (needs lucidchaind + GOV_ADDRESS; bumps the verifier version)
 #
 # Env: SYS (plonky3-babybear-v1)  CLAIM (av-zone)  FIRST_INDEX (35 = PQPVDigest in pq_layout.go)
-#      VERIFIERS_PATH (app_state.proofs.verifiers)  DEPOSIT (10000000stake)
+#      VERIFIERS_PATH (app_state.proofs.verifiers)  DEPOSIT (10000000uxlcd)
 set -euo pipefail
 
 SYS="${SYS:-plonky3-babybear-v1}"
 CLAIM="${CLAIM:-av-zone}"
 FIRST_INDEX="${FIRST_INDEX:-35}"
 VERIFIERS_PATH="${VERIFIERS_PATH:-app_state.proofs.verifiers}"
-DEPOSIT="${DEPOSIT:-10000000stake}"
+DEPOSIT="${DEPOSIT:-10000000uxlcd}"
 SRC="INPUT_SOURCE_CHECKPOINT_RECORDS_ROOT_BABYBEAR_LIMB"
 
 read -r -d '' DEFS <<'JQ' || true

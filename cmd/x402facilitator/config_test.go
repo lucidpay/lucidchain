@@ -10,7 +10,7 @@ import (
 func validConfig() Config {
 	return Config{
 		Network:         "cosmos:my-testnet-1",
-		Asset:           "ucheck",
+		Asset:           "uxlcd",
 		MemoPrefix:      "x402:",
 		AllowedKeyTypes: []string{"/cosmos.crypto.secp256k1.PubKey"},
 		MinRemaining:    "5s",

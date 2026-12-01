@@ -19,7 +19,7 @@ SCHEMA_ID="${SCHEMA_ID:-kyc-v1}"
 ATTESTOR_ID="${ATTESTOR_ID:-acme}"
 SIDECHAIN_ID="${SIDECHAIN_ID:-hospitality-platform-01}"
 SIGNER_INDEX="${SIGNER_INDEX:-0}"          # position in the attestor's signer_keys
-GAS_PRICES="${GAS_PRICES:-0stake}"
+GAS_PRICES="${GAS_PRICES:-0uxlcd}"
 NO_SUBMIT="${NO_SUBMIT:-0}"                # 1 = only produce the signatures file
 # Optional overrides; fetched from the latest checkpoint when unset.
 SEQ="${SEQ:-}"

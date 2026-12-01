@@ -1,0 +1,25 @@
+{
+  "x402Version": 2,
+  "paymentPayload": {
+    "x402Version": 2,
+    "scheme": "exact",
+    "network": "cosmos:my-testnet-1",
+    "payload": {
+      "transport": "inline",
+      "keyType": "/cosmos.crypto.secp256k1.PubKey",
+      "tx": "CsMBCo0BChwvY29zbW9zLmJhbmsudjFiZXRhMS5Nc2dTZW5kEm0KLWNvc21vczFwamp2bXkwN3c1dTA3dGY4amNnNHZocnV1ZDI0dHFrMnhkOG5nNxItY29zbW9zMWhtcXN1cW00djhqa2pwMDRwbHpxcmRsNnZtMnluMGdra255c3l5Gg0KBXV4bGNkEgQxMDAwEiF4NDAyOmUyZS1wYXllci1jbGFzc2ljLTE3OTYxNDE4MTEgASoMCKXmu9gGEOmms7cCEmUKTgpGCh8vY29zbW9zLmNyeXB0by5zZWNwMjU2azEuUHViS2V5EiMKIQLz6ZPD+hZe1I0zO3SpDUw4/7cQsGNCv5mQAIi4lVdzehIECgIIARITCg0KBXV4bGNkEgQyMDAwEMCaDBpAd4mAvqzGqNPZyiJxqZh11NXNxFiBOK4iVk3nlZi4zoAuJpPSEf467JinVnikilPY4JpzefsXkKaeHvc/9luyig=="
+    }
+  },
+  "paymentRequirements": {
+    "scheme": "exact",
+    "network": "cosmos:my-testnet-1",
+    "amount": "1000",
+    "asset": "uxlcd",
+    "payTo": "cosmos1hmqsuqm4v8jkjp04plzqrdl6vm2yn0gkknysyy",
+    "maxTimeoutSeconds": 60,
+    "extra": {
+      "flow": "send",
+      "paymentId": "e2e-payer-classic-1796141811"
+    }
+  }
+}

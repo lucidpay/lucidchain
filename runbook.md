@@ -68,9 +68,9 @@ Press Ctrl+X, then Y, then Enter to save.
 ```bash
 lucidchaind keys add validator
 
-lucidchaind genesis add-genesis-account validator 100000000stake,1000000001000ucheck
+lucidchaind genesis add-genesis-account validator 1000000001000uxlcd
 
-lucidchaind genesis gentx validator 1000000stake --chain-id my-testnet-1
+lucidchaind genesis gentx validator 1000000uxlcd --chain-id my-testnet-1
 
 lucidchaind genesis collect-gentxs
 ```
@@ -125,6 +125,7 @@ This pins the proof's trip digest (public inputs 35 to 42) to the checkpoint's `
 cd ~/go/src/github.com/lucidpay/lucidchain
 chmod +x ./tools/gen-vk/bind-av-zone-root.sh
 ./tools/gen-vk/bind-av-zone-root.sh genesis ~/.lucidchain/config/genesis.json
+cd
 ```
 
 
@@ -172,18 +173,18 @@ lucidchaind comet unsafe-reset-all
 lucidchaind start
 ```
 
-### use a governance proposal for registering the verifier (the verifier version becomes 2):
+### use a governance proposal for registering the verifier :
 
 ```bash
 cd ~/go/src/github.com/lucidpay/lucidchain
 export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
 ./tools/gen-vk/bind-av-zone-root.sh proposal ~/tmp_workarea/json/bind-av-zone.json
 lucidchaind tx gov submit-proposal ~/tmp_workarea/json/bind-av-zone.json --from validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 sleep 7
 PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
 lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 cd
 ```
 
@@ -270,11 +271,11 @@ lucidchaind keys show sidechainkey3 --pubkey
 
 ### Register the sidechain
 
-Register and deposit 1000000stake (bond value)
+Register and deposit 1000000uxlcd (bond value)
 
 ```bash
 lucidchaind tx sidechain register-sidechain \
-  hospitality-platform-01 "Hospitality Platform" notarized 1000000stake \
+  hospitality-platform-01 "Hospitality Platform" notarized 1000000uxlcd \
   --signer-keys "$(lucidchaind keys show sidechainkey1 --pubkey)" \
   --signer-keys "$(lucidchaind keys show sidechainkey2 --pubkey)" \
   --signer-keys "$(lucidchaind keys show sidechainkey3 --pubkey)" \
@@ -303,7 +304,7 @@ body:
   - '@type': /lucidchain.sidechain.v1.MsgRegisterSidechain
     bond:
       amount: "1000000"
-      denom: stake
+      denom: uxlcd
     checkpoint_interval_seconds: "300"
     id: hospitality-platform-01
     metadata_uri: https://example.org/meta.json
@@ -360,7 +361,7 @@ sidechains:
 - activated_at: "2026-10-09T10:39:29.496697798Z"
   bond:
     amount: "1000000"
-    denom: stake
+    denom: uxlcd
   checkpoint_interval_seconds: "300"
   id: hospitality-platform-01
   metadata_uri: https://example.org/meta.json
@@ -400,7 +401,7 @@ cat << EOF > ~/tmp_workarea/json/sidechain-policy-exempt.json
       "strike_decay_checkpoints": 0
     }
   }],
-  "metadata": "", "deposit": "10000000stake",
+  "metadata": "", "deposit": "10000000uxlcd",
   "title": "Exempt hospitality-platform-01",
   "summary": "Record missed checkpoints but do not penalize this sidechain."
 }
@@ -415,13 +416,13 @@ EOF
 
 
 lucidchaind tx gov submit-proposal ~/tmp_workarea/json/sidechain-policy-exempt.json --from validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 7   # long enough for inclusion in a block
 
 PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
 lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 ```
 
@@ -444,7 +445,7 @@ cat << EOF > ~/tmp_workarea/json/sidechain-policy-penalize.json
       "strike_decay_checkpoints": 10
     }
   }],
-  "metadata": "", "deposit": "10000000stake",
+  "metadata": "", "deposit": "10000000uxlcd",
   "title": "Penalize hospitality-platform-01",
   "summary": "Opt in to automatic missed-checkpoint penalties."
 }
@@ -461,11 +462,11 @@ lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 --ye
 
 ## How to upgrade a sidechain
 
-Upgrade to attested and deposit 4000000stake on top of existing 1000000stake  = 5000000stake (required bond value)
+Upgrade to attested and deposit 4000000uxlcd on top of existing 1000000uxlcd  = 5000000uxlcd (required bond value)
 
 ```bash
 
-lucidchaind tx sidechain upgrade-tier hospitality-platform-01 attested 4000000stake \
+lucidchaind tx sidechain upgrade-tier hospitality-platform-01 attested 4000000uxlcd \
   --from validator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --yes -o json | tee /tmp/upgrade.json
 sleep 6
 lucidchaind query tx $(jq -r .txhash /tmp/upgrade.json) | grep -E "^code|raw_log|sidechain_tier_upgraded|previous_tier|new_tier"
@@ -473,10 +474,10 @@ lucidchaind query sidechain sidechain hospitality-platform-01 | grep -E "tier|st
 
 ```
 
-Upgrade to proven  and deposit 5000000stake on top of exisitng 4000000stake on top of existing 1000000stake  = 10000000stake (required bond value)
+Upgrade to proven  and deposit 5000000uxlcd on top of exisitng 4000000uxlcd on top of existing 1000000uxlcd  = 10000000uxlcd (required bond value)
 
 ```bash
-lucidchaind tx sidechain upgrade-tier hospitality-platform-01 proven 5000000stake \
+lucidchaind tx sidechain upgrade-tier hospitality-platform-01 proven 5000000uxlcd \
   --from validator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --yes -o json | tee /tmp/upgrade.json
 sleep 6
 lucidchaind query tx $(jq -r .txhash /tmp/upgrade.json) | grep -E "^code|raw_log|sidechain_tier_upgraded|previous_tier|new_tier"
@@ -558,7 +559,7 @@ lucidchaind tx checkpoint submit-checkpoint \
   --signatures "$SIG1" \
   --zk-anchor "$ZK_ANCHOR" \
   --from validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0.025stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0.025uxlcd --yes
 ```
 
 You should see something similar to this:
@@ -736,25 +737,25 @@ cat << EOF > ~/tmp_workarea/json/increase-params.json
     "authority": "$GOV_ADDRESS",
     "params": {
       "base_verification_fee": "0",
-      "fee_denom": "stake",
+      "fee_denom": "uxlcd",
       "max_proof_bytes": 524288,
       "max_public_input_bytes": 4096,
       "max_verification_key_bytes": 65536
     }
   }],
-  "metadata": "", "deposit": "10000000stake",
+  "metadata": "", "deposit": "10000000uxlcd",
   "title": "Raise max_proof_bytes", "summary": "PQ proofs are about 270-500 KB"
 }
 EOF
 
 lucidchaind tx gov submit-proposal ~/tmp_workarea/json/increase-params.json --from validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 7   # long enough for inclusion in a block
 
 PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
 lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
   
 echo Waiting for voting period to end...  
 sleep 65
@@ -776,7 +777,7 @@ export SYSTEM=plonky3-babybear-v1
 export FROM=validator
 export CHAIN_ID=my-testnet-1
 export OUT=/tmp/pq-out
-export GAS_PRICES=0.025stake
+export GAS_PRICES=0.025uxlcd
 export VERIFY_GAS=1000000
 export EXPECT_VK_ID=b81d579743df1e93a5f3a28f7b47392c2b075fab50dd3018024c62263bd9dbb8
 EOF
@@ -889,7 +890,7 @@ lucidchaind keys show attestorkey2 --pubkey
 
 ```bash
 
-lucidchaind tx bank send validator $(lucidchaind keys show attestor-operator -a) 5000000stake \
+lucidchaind tx bank send validator $(lucidchaind keys show attestor-operator -a) 5000000uxlcd \
   --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --yes
 
 ```
@@ -950,14 +951,14 @@ cat << EOF > ~/tmp_workarea/json/activate-attestor.json
     "id": "kyc-attestor-01"
   }],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000uxlcd",
   "title": "Activate kyc-attestor-01",
   "summary": "Activate kyc-attestor-01"
 }
 EOF
 
 lucidchaind tx gov submit-proposal ~/tmp_workarea/json/activate-attestor.json --from validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 sleep 7
 lucidchaind query gov proposals -o json | jq '.proposals[-1] | {id, status}'
 PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
@@ -999,18 +1000,18 @@ cat << EOF > ~/tmp_workarea/json/schema.json
     }
   }],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000uxlcd",
   "title": "Create kyc-v1 schema",
   "summary": "Create kyc-v1 schema"
 }
 EOF
 lucidchaind tx gov submit-proposal ~/tmp_workarea/json/schema.json --from validator \
-    --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+    --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 7
 lucidchaind query gov proposals -o json | jq '.proposals[-1] | {id, status}'
 PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
-lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 --gas-prices 0stake --yes  # proposal ID should be 2 if this is your first proposal
+lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 --gas-prices 0uxlcd --yes  # proposal ID should be 2 if this is your first proposal
 ```
 
 ### 2. Register the attestor, with the validator key as its signer
@@ -1021,7 +1022,7 @@ lucidchaind tx attestor register-attestor \
   --signer-keys "$(lucidchaind keys show attestorkey2 --pubkey)" \
   --signature-threshold 1 --bond-amount 1000000 \
   --credential-uri https://example.org/acme.json \
-  --from attestor-operator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --from attestor-operator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 6 #wait for block creation
 
@@ -1045,17 +1046,17 @@ cat << EOF > ~/tmp_workarea/json/approve-attestor.json
     "authority": "$GOV_ADDRESS", "id": "acme"}
     ],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000uxlcd",
   "title": "Approve Attestor",
   "summary": "Proposal to approve attestor"
 }
 EOF
 lucidchaind tx gov submit-proposal ~/tmp_workarea/json/approve-attestor.json --from validator \
-    --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+    --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 sleep 7
 lucidchaind query gov proposals -o json | jq '.proposals[-1] | {id, status}'
 PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
-lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 --gas-prices 0stake --yes  # proposal ID should be 2 if this is your first proposal
+lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 --gas-prices 0uxlcd --yes  # proposal ID should be 2 if this is your first proposal
 # give it a couple minutes then check
 echo Waiting for voting period to end
 sleep 65
@@ -1207,7 +1208,7 @@ ROT_ARGS=(
 # the keybase is not accessible in dry-run mode, so --from takes the operator's address
 lucidchaind tx attestor update-attestor-signers "${ROT_ARGS[@]}" \
   --from "$OPER" --chain-id my-testnet-1 \
-  --gas-adjustment 1.5 --gas-prices 0stake --dry-run
+  --gas-adjustment 1.5 --gas-prices 0uxlcd --dry-run
 echo "dry-run exit code: $?"
 ```
 
@@ -1218,7 +1219,7 @@ A pass prints a gas estimate: <N> line and exit code 0. A failure prints the han
 ```bash
 lucidchaind tx attestor update-attestor-signers "${ROT_ARGS[@]}" \
   --from attestor-operator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 6 # wait for block creation
 
@@ -1254,8 +1255,8 @@ lucidchaind keys add challenger
 lucidchaind keys show challenger -a      # the address
 
 # IMPORTANT: fund the wallet
-lucidchaind tx bank send validator $(lucidchaind keys show challenger -a) 5000000stake \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+lucidchaind tx bank send validator $(lucidchaind keys show challenger -a) 5000000uxlcd \
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 sleep 6 # wait for block creation
 # pull the attestation id for the next command
 export ATTESTATION_ID=$(lucidchaind query attestor checkpoint-attestations hospitality-platform-01 3 -o json | jq -r '.attestations[0].id')
@@ -1265,7 +1266,7 @@ lucidchaind tx attestor raise-dispute \
   $ATTESTATION_ID \
   ipfs://test-evidence 100000 \
   --from challenger --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 ```
 
 ### Resolve the dispute
@@ -1289,7 +1290,7 @@ cat << EOF > ~/tmp_workarea/json/resolution-proposal.json
     "rationale_uri": "ipfs://test-rationale"
   }],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000uxlcd",
   "title": "Resolve dispute",
   "summary": "Resolve the test dispute"
 }
@@ -1298,14 +1299,14 @@ EOF
 
 ```bash
 lucidchaind tx gov submit-proposal ~/tmp_workarea/json/resolution-proposal.json --from validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 7   # long enough for inclusion in a block
 
 PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
 lucidchaind query gov proposal "$PID" -o json | jq '.proposal | {id, status, voting_end_time}'
 lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 echo Waiting for voting period to finish
 sleep 65
@@ -1333,21 +1334,21 @@ cat << EOF > ~/tmp_workarea/json/suspend-attestor-proposal.json
     "reason": "dispute 19b6c8e1..."
   }],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000uxlcd",
   "title": "Suspend kyc-attestor-01",
   "summary": "Suspend kyc-attestor-01"
 }
 EOF
 
 lucidchaind tx gov submit-proposal ~/tmp_workarea/json/suspend-attestor-proposal.json --from validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 7   # long enough for inclusion in a block
 
 PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
 lucidchaind query gov proposal "$PID" -o json | jq '.proposal | {id, status, voting_end_time}'
 lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 echo Waiting for voting period to finish
 sleep 65
@@ -1369,20 +1370,20 @@ cat << EOF > ~/tmp_workarea/json/reinstate-attestor-proposal.json
     "id": "kyc-attestor-01"
   }],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000uxlcd",
   "title": "Reinstate kyc-attestor-01",
   "summary": "Reinstate kyc-attestor-01"
 }
 EOF
 
 lucidchaind tx gov submit-proposal ~/tmp_workarea/json/reinstate-attestor-proposal.json --from validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 7   # long enough for inclusion in a block
 
 PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
 lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 echo Waiting for voting period to end
 sleep 65
@@ -1461,7 +1462,7 @@ SC_ROT_ARGS=(
 # the keybase is not accessible in dry-run mode, so --from takes the owner's address
 lucidchaind tx sidechain update-signers hospitality-platform-01 "${SC_ROT_ARGS[@]}" \
   --from "$OWNER" --chain-id my-testnet-1 \
-  --gas-adjustment 1.5 --gas-prices 0stake --dry-run
+  --gas-adjustment 1.5 --gas-prices 0uxlcd --dry-run
 echo "dry-run exit code: $?"
 ```
 
@@ -1472,7 +1473,7 @@ A pass prints a gas estimate: <N> line and exit code 0.
 ```bash
 lucidchaind tx sidechain update-signers hospitality-platform-01 "${SC_ROT_ARGS[@]}" \
   --from validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 6 # wait for block creation
 
@@ -1498,7 +1499,7 @@ cat << EOF > ~/tmp_workarea/json/sidechain-suspension-proposal.json
     }
   ],
   "metadata": "",
-  "deposit": "10000000stake",
+  "deposit": "10000000uxlcd",
   "title": "Suspend hospitality-platform-01",
   "summary": "Temporarily halt checkpoint submission for this sidechain."
 }
@@ -1533,7 +1534,7 @@ cat << EOF > ~/tmp_workarea/json/sidechain-slash-proposal.json
     }
   ],
   "metadata": "",
-  "deposit": "10000000stake",
+  "deposit": "10000000uxlcd",
   "title": "Slash hospitality-platform-01",
   "summary": "Burn 10% of the bond for signing conflicting checkpoints."
 }
@@ -1554,7 +1555,7 @@ lucidchaind query sidechain sidechain hospitality-platform-01
  you should see
   bond:
     amount: "900000"
-    denom: stake
+    denom: uxlcd
  ...
  status: SIDECHAIN_STATUS_SLASHED
 
@@ -1609,7 +1610,7 @@ Fund the wallets
 ```bash
 # fund the wallets
 FUNDER=validator
-DENOM=ucheck
+DENOM=uxlcd
 CHAIN=$(lucidchaind status | jq -r .node_info.network)
 echo "chain-id: $CHAIN"        # should match the chain-id in your facilitator's network
 
@@ -1628,8 +1629,8 @@ Execute 2 transactions
 ```bash
 # execute the script
 export X402_FACILITATOR_TOKEN=devtoken
-chmod +x ./tools/x402x402-e2e.sh
-./tools/x402/x402-e2e.sh
+chmod +x ./tools/x402/x402-e2e.sh
+DENOM=uxlcd ./tools/x402/x402-e2e.sh
 ```
 
 

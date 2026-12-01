@@ -1,7 +1,7 @@
 {
   "listenAddr": "127.0.0.1:8402",
   "network": "cosmos:my-testnet-1",
-  "asset": "ucheck",
+  "asset": "uxlcd",
   "memoPrefix": "x402:",
   "allowedKeyTypes": [
     "/cosmos.crypto.secp256k1.PubKey",
