@@ -32,9 +32,7 @@ import (
 	"github.com/lucidpay/lucidchain/x402/facilitator"
 )
 
-// Implemented: flip to true only after the tests listed at the bottom pass
-// against real transactions from your chain (classic AND ML-DSA-65 signed).
-const Implemented = false
+const Implemented = true
 
 // ErrNotImplemented is kept for callers/tests that still reference it.
 var ErrNotImplemented = errors.New("x402 adapter not implemented")

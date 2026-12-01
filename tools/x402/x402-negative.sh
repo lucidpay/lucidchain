@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+# Negative tests against a LIVE facilitator: every bad payment must be rejected
+# by /verify with the expected reason, rejected by /settle, and move no funds.
+# Companion to x402-e2e.sh (same prerequisites: facilitator running, funded
+# payer-classic and payer-pq keys, payee key, jq and curl).
+#
+# NOT run by the author: read the output. Nothing here is ever broadcast by this
+# script; /settle is called only to prove it refuses. A control payment (expected
+# VALID on /verify, never settled) shows the setup itself is sound.
+#
+#   export X402_FACILITATOR_TOKEN=devtoken
+#   ./x402-negative.sh
+set -uo pipefail
+
+BIN=${BIN:-lucidchaind}
+CHAIN=${CHAIN:-my-testnet-1}
+NODE=${NODE:-tcp://localhost:26657}
+DENOM=${DENOM:-ucheck}
+AMOUNT=${AMOUNT:-1000}
+FAC=${FAC:-http://localhost:8402}
+TOKEN=${X402_FACILITATOR_TOKEN:-}
+PAYTO=${PAYTO:-$($BIN keys show payee -a)}
+OTHER=${OTHER:-$($BIN keys show validator -a)}   # any other valid address
+
+GAS_CLASSIC=${GAS_CLASSIC:-200000}; FEES_CLASSIC=${FEES_CLASSIC:-2000${DENOM}}
+GAS_PQ=${GAS_PQ:-1500000};          FEES_PQ=${FEES_PQ:-15000${DENOM}}
+MAX_TIMEOUT_SECONDS=60
+CT=/cosmos.crypto.secp256k1.PubKey
+PQT=/cosmos.crypto.mldsa65.PubKey
+
+W=$(mktemp -d); RUN=$(date +%s)
+trap 'rm -rf "$W"' EXIT
+PASS=0; FAIL=0; SKIP=0
+
+# mktx name=... [key=payer-classic] [unordered=yes|no] [timeout=50s] [chain=$CHAIN]
+#      [amount=$AMOUNT] [to=$PAYTO] [granter=ADDR] [tamper=NEWAMOUNT]
+# Prints the base64 TxRaw on stdout. Returns non-zero if a CLI step fails.
+mktx() {
+  local name="" key=payer-classic unordered=yes timeout=50s chain=$CHAIN amount=$AMOUNT to=$PAYTO tamper=""
+  local extra=() kv
+  for kv in "$@"; do
+    case ${kv%%=*} in
+      name) name=${kv#*=};; key) key=${kv#*=};; unordered) unordered=${kv#*=};;
+      timeout) timeout=${kv#*=};; chain) chain=${kv#*=};; amount) amount=${kv#*=};;
+      to) to=${kv#*=};; tamper) tamper=${kv#*=};; granter) extra+=(--fee-granter "${kv#*=}");;
+    esac
+  done
+  local gas=$GAS_CLASSIC fees=$FEES_CLASSIC
+  if [ "$key" = payer-pq ]; then gas=$GAS_PQ; fees=$FEES_PQ; fi
+  local uflags=()
+  if [ "$unordered" = yes ]; then uflags=(--unordered --timeout-duration "$timeout"); fi
+
+  $BIN tx bank send "$key" "$to" "${amount}${DENOM}" ${uflags[@]+"${uflags[@]}"} \
+    --note "x402:neg-$name-$RUN" --gas "$gas" --fees "$fees" \
+    --chain-id "$CHAIN" --node "$NODE" ${extra[@]+"${extra[@]}"} \
+    --generate-only > "$W/$name.unsigned.json" 2>"$W/$name.err" || { cat "$W/$name.err" >&2; return 1; }
+
+  $BIN tx sign "$W/$name.unsigned.json" --from "$key" --chain-id "$chain" --node "$NODE" \
+    --sign-mode direct ${uflags[@]+"${uflags[@]}"} > "$W/$name.signed.json" 2>"$W/$name.err" \
+    || { cat "$W/$name.err" >&2; return 1; }
+
+  if [ -n "$tamper" ]; then   # change the amount AFTER signing: a forgery attempt
+    jq --arg a "$tamper" '.body.messages[0].amount[0].amount = $a' "$W/$name.signed.json" > "$W/$name.t.json" \
+      && mv "$W/$name.t.json" "$W/$name.signed.json"
+  fi
+  $BIN tx encode "$W/$name.signed.json"
+}
+
+# mkreq <tx-b64> <keytype> <network> <payTo> <amount> <asset> <paymentId>
+mkreq() {
+  jq -n --arg tx "$1" --arg kt "$2" --arg net "$3" --arg payto "$4" --arg amt "$5" \
+        --arg asset "$6" --arg pid "$7" --argjson mt "$MAX_TIMEOUT_SECONDS" '{
+    x402Version: 2,
+    paymentPayload: {x402Version: 2, scheme: "exact", network: $net,
+      payload: {transport: "inline", keyType: $kt, tx: $tx}},
+    paymentRequirements: {scheme: "exact", network: $net, amount: $amt, asset: $asset,
+      payTo: $payto, maxTimeoutSeconds: $mt, extra: {flow: "send", paymentId: $pid}}}'
+}
+
+post() { curl -sS -m 30 -H "Authorization: Bearer $TOKEN" -d @"$2" "$FAC/$1"; }
+pid_of() { echo "neg-$1-$RUN"; }
+
+ok()   { PASS=$((PASS+1)); echo "PASS  $*"; }
+bad()  { FAIL=$((FAIL+1)); echo "FAIL  $*"; }
+skip() { SKIP=$((SKIP+1)); echo "SKIP  $*"; }
+
+# expect_reject <name> <expected-reason> <request-file>
+expect_reject() {
+  local name=$1 want=$2 f=$3 out valid reason
+  out=$(post verify "$f"); valid=$(jq -r '.isValid' <<<"$out" 2>/dev/null); reason=$(jq -r '.invalidReason // ""' <<<"$out" 2>/dev/null)
+  if [ "$valid" = false ] && [ "$reason" = "$want" ]; then ok "$name  /verify -> $reason"
+  else bad "$name  /verify expected invalid/$want, got: $out"; fi
+
+  out=$(post settle "$f"); valid=$(jq -r '.success' <<<"$out" 2>/dev/null); reason=$(jq -r '.errorReason // ""' <<<"$out" 2>/dev/null)
+  if [ "$valid" = false ] && [ "$reason" = "$want" ]; then ok "$name  /settle -> $reason (refused)"
+  else bad "$name  /settle expected refusal/$want, got: $out"; fi
+}
+
+# build <name> <mktx args...>: sets TXB64 or returns 1 (and records a SKIP)
+build() {
+  local name=$1; shift
+  if TXB64=$(mktx name="$name" "$@"); then return 0; fi
+  skip "$name  (could not build the tx with the CLI; see error above)"; return 1
+}
+
+BEFORE=$($BIN q bank balances "$PAYTO" --node "$NODE" -o json | jq -c .balances)
+echo "payee balance before: $BEFORE"
+echo
+
+# ---- control: a good payment must be VALID, or the failures below prove nothing
+if build control; then
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of control)" > "$W/control.json"
+  out=$(post verify "$W/control.json")
+  if [ "$(jq -r .isValid <<<"$out")" = true ]; then ok "control (valid payment) /verify -> valid  [never settled]"
+  else bad "control payment is NOT valid, fix the setup first: $out"; fi
+fi
+
+# ---- field mismatches (valid signed tx, wrong requirements)
+if build c1; then
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$((AMOUNT+1))" "$DENOM" "$(pid_of c1)" > "$W/c1.json"
+  expect_reject "amount differs from requirement" amount_mismatch "$W/c1.json"
+
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$OTHER" "$AMOUNT" "$DENOM" "$(pid_of c1)" > "$W/c2.json"
+  expect_reject "recipient differs from payTo" recipient_mismatch "$W/c2.json"
+
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "some-other-payment-id" > "$W/c3.json"
+  expect_reject "memo does not match paymentId" memo_mismatch "$W/c3.json"
+
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "ufakecoin" "$(pid_of c1)" > "$W/c4.json"
+  expect_reject "wrong asset" unsupported_asset "$W/c4.json"
+
+  mkreq "$TXB64" $CT "cosmos:some-other-chain-1" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" > "$W/c5.json"
+  expect_reject "wrong network" unsupported_network "$W/c5.json"
+
+  jq '.paymentRequirements.scheme = "upto"' "$W/c1.json" | jq --arg a "$AMOUNT" '.paymentRequirements.amount = $a' > "$W/c6.json"
+  expect_reject "wrong scheme" unsupported_scheme "$W/c6.json"
+
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" \
+    | jq '.paymentPayload.payload.transport = "reference"' > "$W/c7.json"
+  expect_reject "unsupported transport" unsupported_transport "$W/c7.json"
+
+  mkreq "$TXB64" $PQT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" > "$W/c8.json"
+  expect_reject "payload claims a different key type than the tx" key_type_not_allowed "$W/c8.json"
+fi
+
+# ---- malformed payloads
+mkreq "not-base64!!" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "x" > "$W/m1.json"
+expect_reject "payload tx is not base64" malformed_payload "$W/m1.json"
+mkreq "$(printf 'garbage' | base64)" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "x" > "$W/m2.json"
+expect_reject "payload tx is not a transaction" malformed_payload "$W/m2.json"
+
+# ---- tx-shape rules
+if build ordered unordered=no; then
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of ordered)" > "$W/o1.json"
+  expect_reject "ordered tx (not unordered)" not_unordered "$W/o1.json"
+fi
+
+if build far timeout=30m; then
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of far)" > "$W/f1.json"
+  expect_reject "expiry too far in the future" expiry_too_far "$W/f1.json"
+fi
+
+if build soon timeout=2s; then
+  sleep 5   # let it expire
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of soon)" > "$W/s1.json"
+  expect_reject "expired tx" expiry_too_soon "$W/s1.json"
+fi
+
+if build granter granter="$OTHER"; then
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of granter)" > "$W/g1.json"
+  expect_reject "fee granter set (payer-pays mode)" fee_fields_not_allowed "$W/g1.json"
+fi
+
+# ---- payTo is a module account (gov)
+GOV=$($BIN q auth module-account gov --node "$NODE" -o json 2>/dev/null | jq -r '[.. | .address? // empty] | .[0] // empty')
+if [ -n "$GOV" ] && build gov to="$GOV"; then
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$GOV" "$AMOUNT" "$DENOM" "$(pid_of gov)" > "$W/gov1.json"
+  expect_reject "payTo is the gov module account" payto_is_module_account "$W/gov1.json"
+else
+  skip "payTo module account  (could not look up the gov module account address)"
+fi
+
+# ---- signature failures (these reach the cryptographic check)
+if build wrongchain chain="some-other-chain-1"; then
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of wrongchain)" > "$W/w1.json"
+  expect_reject "signed for a different chain-id" invalid_signature "$W/w1.json"
+fi
+
+if build tamperc tamper=999; then
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "999" "$DENOM" "$(pid_of tamperc)" > "$W/t1.json"
+  expect_reject "classic: amount altered after signing" invalid_signature "$W/t1.json"
+fi
+if build tamperp key=payer-pq tamper=999; then
+  mkreq "$TXB64" $PQT "cosmos:$CHAIN" "$PAYTO" "999" "$DENOM" "$(pid_of tamperp)" > "$W/t2.json"
+  expect_reject "ML-DSA: amount altered after signing" invalid_signature "$W/t2.json"
+fi
+
+# ---- funds (valid signature, payer cannot afford it)
+HUGE=999999999999
+if build broke amount=$HUGE; then
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$HUGE" "$DENOM" "$(pid_of broke)" > "$W/b1.json"
+  expect_reject "payer balance below amount" insufficient_funds "$W/b1.json"
+fi
+
+# ---- HTTP auth
+if [ -n "$TOKEN" ] && [ -f "$W/control.json" ]; then
+  code=$(curl -s -o /dev/null -w '%{http_code}' -d @"$W/control.json" "$FAC/verify")
+  [ "$code" = 401 ] && ok "no token -> 401" || bad "no token expected 401, got $code"
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer wrong" -d @"$W/control.json" "$FAC/verify")
+  [ "$code" = 401 ] && ok "wrong token -> 401" || bad "wrong token expected 401, got $code"
+fi
+
+# ---- nothing may have moved
+AFTER=$($BIN q bank balances "$PAYTO" --node "$NODE" -o json | jq -c .balances)
+echo
+echo "payee balance after:  $AFTER"
+if [ "$BEFORE" = "$AFTER" ]; then ok "payee balance unchanged: no negative case moved funds"
+else bad "payee balance CHANGED ($BEFORE -> $AFTER): a bad payment was settled"; fi
+
+echo
+echo "passed=$PASS failed=$FAIL skipped=$SKIP"
+[ "$FAIL" -eq 0 ]

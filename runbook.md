@@ -1572,6 +1572,77 @@ lucidchaind tx sidechain exit hospitality-platform-01 --from validator --chain-i
 ```
 
 
+### How to use the x402 faciliatator
+
+*IMPORTANT: No persitent storage yet. Do not run this in production*
+
+Run the facilitator
+
+```bash
+# run the facilitator
+cd ~/go/src/github.com/lucidpay/lucidchain
+X402_FACILITATOR_TOKEN=devtoken go run ./cmd/x402facilitator \
+  -config cmd/x402facilitator/x402-facilitator.json -bech32-prefix cosmos -allow-stubs
+```
+
+Open a new terminal. Create three wallets
+
+```bash
+# create the wallets
+lucidchaind keys add payer-classic
+lucidchaind keys add payer-pq --key-type ml_dsa_65
+lucidchaind keys add payee
+```
+
+Check the balances
+
+```bash
+# check balances
+for k in $(lucidchaind keys list --output json | jq -r '.[].name'); do
+  printf "%-20s " "$k"
+  lucidchaind q bank balances "$(lucidchaind keys show "$k" -a)" -o json | jq -c '.balances'
+done
+```
+
+Fund the wallets
+
+```bash
+# fund the wallets
+FUNDER=validator
+DENOM=ucheck
+CHAIN=$(lucidchaind status | jq -r .node_info.network)
+echo "chain-id: $CHAIN"        # should match the chain-id in your facilitator's network
+
+for k in payer-classic payer-pq; do
+  lucidchaind tx bank send "$FUNDER" "$(lucidchaind keys show "$k" -a)" 10000000$DENOM \
+    --chain-id "$CHAIN" --fees 2000$DENOM -y
+  sleep 7
+done
+
+lucidchaind q bank balances "$(lucidchaind keys show payer-classic -a)"
+lucidchaind q bank balances "$(lucidchaind keys show payer-pq -a)"
+```
+
+Execute 2 transactions
+
+```bash
+# execute the script
+export X402_FACILITATOR_TOKEN=devtoken
+chmod +x ./tools/x402x402-e2e.sh
+./tools/x402/x402-e2e.sh
+```
+
+
+Test negative cases
+
+```bash
+# execute the negative script
+export X402_FACILITATOR_TOKEN=devtoken
+chmod +x ./tools/x402/x402-negative.sh
+./tools/x402/x402-negative.sh
+```
+
+
 ### Clean up
 
 ```bash
