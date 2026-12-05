@@ -3,7 +3,6 @@ package facilitator
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"strings"
 	"sync"
@@ -43,8 +42,8 @@ func (s *Settler) Settle(ctx context.Context, req SettleRequest) SettleResponse 
 	}
 
 	// Cheap decode first so we can claim before doing any chain work.
-	raw, err := base64.StdEncoding.DecodeString(req.PaymentPayload.Payload.Tx)
-	if err != nil || len(raw) == 0 {
+	raw, ok := decodeTxPayload(req.PaymentPayload.Payload.Tx)
+	if !ok {
 		return fail(ReasonMalformedPayload, "")
 	}
 	tx, err := s.Verifier.Parser.Parse(raw)

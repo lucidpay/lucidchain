@@ -6,7 +6,10 @@ import (
 	"sort"
 )
 
-const maxBodyBytes = 1 << 20 // 1 MiB; PQ-signed txs are a few KB
+// maxBodyBytes bounds a /verify or /settle request. A real ML-DSA-65 payment is
+// about 8 KB of JSON; 256 KiB is ~30x that and still well above MaxTxBytes
+// once base64-encoded (64 KiB -> ~88 KiB).
+const maxBodyBytes = 256 << 10
 
 // Server exposes the facilitator HTTP API: GET /supported, POST /verify,
 // POST /settle. Put it behind TLS and authentication of your choice; it holds

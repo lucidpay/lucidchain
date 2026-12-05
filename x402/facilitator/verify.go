@@ -33,6 +33,34 @@ const (
 	ReasonInternal             = "internal_error"
 )
 
+// Size bounds. Every attacker-controlled size or number is bounded before it is
+// decoded, parsed or multiplied.
+const (
+	// MaxTxBytes caps the decoded signed tx in a payload. A single-MsgSend
+	// ML-DSA-65 tx is about 5.5 KB and a classic one under 0.5 KB; 64 KiB leaves
+	// ample room (multisig, long memos) while bounding decode and parse work.
+	MaxTxBytes = 64 << 10
+
+	// maxAmountDigits: Cosmos integers are at most 256 bits = 78 decimal digits.
+	// Longer strings are rejected before big.Int parsing (which is superlinear).
+	maxAmountDigits = 78
+)
+
+// decodeTxPayload base64-decodes the payload tx, refusing empty or oversized input
+// BEFORE allocating the decoded buffer.
+func decodeTxPayload(s string) ([]byte, bool) {
+	// DecodedLen is an upper bound that counts padding as data (up to 2 bytes
+	// over), so allow that slack here and enforce the exact cap after decoding.
+	if s == "" || base64.StdEncoding.DecodedLen(len(s)) > MaxTxBytes+2 {
+		return nil, false
+	}
+	raw, err := base64.StdEncoding.DecodeString(s)
+	if err != nil || len(raw) == 0 || len(raw) > MaxTxBytes {
+		return nil, false
+	}
+	return raw, true
+}
+
 // Policy holds the facilitator's fixed configuration.
 type Policy struct {
 	Network string // e.g. "cosmos:my-testnet-1"
@@ -103,8 +131,8 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 	}
 
 	// 3. Decode.
-	raw, err := base64.StdEncoding.DecodeString(pp.Payload.Tx)
-	if err != nil || len(raw) == 0 {
+	raw, ok := decodeTxPayload(pp.Payload.Tx)
+	if !ok {
 		return nil, invalid(ReasonMalformedPayload)
 	}
 	tx, err := v.Parser.Parse(raw)
@@ -123,6 +151,9 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 	// 5. Recipient and amount: "exact" means exactly what was required.
 	if tx.To != pr.PayTo {
 		return nil, invalid(ReasonRecipientMismatch)
+	}
+	if len(pr.Amount) == 0 || len(pr.Amount) > maxAmountDigits {
+		return nil, invalid(ReasonAmountMismatch)
 	}
 	want, ok := new(big.Int).SetString(pr.Amount, 10)
 	if !ok || want.Sign() <= 0 || tx.Amount == nil || tx.Denom != pr.Asset || tx.Amount.Cmp(want) != 0 {
@@ -151,8 +182,10 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 	}
 	maxWindow := v.Policy.MaxWindow
 	if pr.MaxTimeoutSeconds > 0 {
-		if d := time.Duration(pr.MaxTimeoutSeconds) * time.Second; d < maxWindow {
-			maxWindow = d
+		// Compare in whole seconds: converting a huge client-supplied value to
+		// time.Duration first would overflow int64.
+		if pr.MaxTimeoutSeconds < int64(maxWindow/time.Second) {
+			maxWindow = time.Duration(pr.MaxTimeoutSeconds) * time.Second
 		}
 	}
 	if remaining > maxWindow {

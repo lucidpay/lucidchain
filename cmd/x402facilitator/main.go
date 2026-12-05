@@ -9,9 +9,7 @@
 // The chain-id is taken from the configured network ("cosmos:<chain-id>") and
 // is what every payer signature is verified against.
 //
-// The binary refuses to start while adapters.Implemented is false (unless
-// -allow-stubs is given); set it to true only after the adapter tests pass and
-// you have tried real classic and PQ payments against your chain.
+
 package main
 
 import (
@@ -63,6 +61,8 @@ func run(ctx context.Context, args []string, logOut io.Writer) error {
 	allowStubs := fs.Bool("allow-stubs", false, "start even though adapters.Implemented is false (wiring tests only)")
 	bech32Prefix := fs.String("bech32-prefix", "", "account address bech32 prefix of the chain, e.g. cosmos (required to start)")
 	extraModules := fs.String("module-accounts", "", "comma-separated extra module account names to refuse as payTo")
+	storeSpec := fs.String("store", "memory", "payment store: memory | sqlite:/path/to/x402.db (use sqlite in production)")
+	staleAfter := fs.Duration("stale-after", 15*time.Minute, "age after which an unfinished settlement claim is reconciled (must exceed the tx expiry window plus the confirm timeout)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -102,8 +102,6 @@ func run(ctx context.Context, args []string, logOut io.Writer) error {
 		}
 		log.Warn("adapters.Implemented=false: adapters are not yet validated against real transactions")
 	}
-	log.Warn("using in-memory payment store: settlement claims are lost on restart; use a durable store in production")
-
 	modules := append(append([]string(nil), standardModuleAccounts...), splitList(*extraModules)...)
 	set, err := newAdapters(res, *bech32Prefix, chainID, modules)
 	if err != nil {
@@ -111,11 +109,36 @@ func run(ctx context.Context, args []string, logOut io.Writer) error {
 	}
 	defer set.Close()
 
+	store, sqlStore, closeStore, err := openStore(ctx, *storeSpec)
+	if err != nil {
+		return err
+	}
+	defer closeStore()
+	set.store = store
+	if sqlStore == nil {
+		log.Warn("using in-memory payment store: settlement claims are lost on restart; use -store sqlite:/path/to/x402.db in production")
+	} else {
+		if floor := res.MaxWindow + res.ConfirmTimeout; *staleAfter <= floor {
+			return fmt.Errorf("-stale-after %s must exceed the expiry window plus confirm timeout (%s)", *staleAfter, floor)
+		}
+		log.Info("durable payment store", "store", *storeSpec, "stale_after", staleAfter.String())
+		rctx, cancelRec := context.WithCancel(ctx)
+		recDone := make(chan struct{})
+		go func() {
+			defer close(recDone)
+			reconcileLoop(rctx, log, sqlStore, set.broadcaster, *staleAfter, time.Minute)
+		}()
+		defer func() { cancelRec(); <-recDone }() // runs before closeStore
+	}
+
 	srv := &http.Server{
 		Addr:              res.ListenAddr,
 		Handler:           buildHandler(res, token, set),
 		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       10 * time.Second,
+		// Callers send a bearer token, not the payment header (the resource
+		// server decodes that and posts JSON), so small headers are plenty.
+		MaxHeaderBytes: 16 << 10,
+		ReadTimeout:    10 * time.Second,
 		// Settle waits for block confirmation, so the write timeout must cover it.
 		WriteTimeout: res.ConfirmTimeout + 10*time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -161,6 +184,7 @@ type adapterSet struct {
 	verifier    *adapters.SDKSignatureVerifier
 	chain       *adapters.GRPCChain
 	broadcaster *adapters.NodeBroadcaster
+	store       facilitator.PaymentStore // nil means an in-memory store
 }
 
 func newAdapters(res Resolved, bech32Prefix, chainID string, moduleNames []string) (*adapterSet, error) {
@@ -181,6 +205,32 @@ func newAdapters(res Resolved, bech32Prefix, chainID string, moduleNames []strin
 		return nil, fmt.Errorf("broadcaster: %w", err)
 	}
 	return s, nil
+}
+
+// reconcileLoop resolves settlement claims left unfinished by a crash or a
+// confirmation timeout. It runs once at startup, then every `every`.
+func reconcileLoop(ctx context.Context, log *slog.Logger, st *facilitator.SQLStore, b facilitator.Broadcaster, staleAfter, every time.Duration) {
+	pass := func() {
+		r := facilitator.Reconcile(ctx, st, b, staleAfter, time.Now())
+		if r.Completed+r.Failed+r.Released+r.Skipped > 0 {
+			log.Info("reconciled stale settlement claims",
+				"completed", r.Completed, "tx_failed", r.Failed, "released", r.Released, "skipped", r.Skipped)
+		}
+		for _, e := range r.Errs {
+			log.Warn("reconcile", "err", e)
+		}
+	}
+	pass()
+	t := time.NewTicker(every)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			pass()
+		}
+	}
 }
 
 // Close releases every gRPC connection that was opened.
@@ -214,10 +264,14 @@ func buildHandler(res Resolved, token string, set *adapterSet) http.Handler {
 		Sig:    set.verifier,
 		Chain:  set.chain,
 	}
+	store := set.store
+	if store == nil {
+		store = facilitator.NewMemoryStore()
+	}
 	settler := &facilitator.Settler{
 		Verifier:       verifier,
 		Broadcaster:    set.broadcaster,
-		Store:          facilitator.NewMemoryStore(), // TODO: durable store (SQL/Redis)
+		Store:          store,
 		PollInterval:   res.PollInterval,
 		ConfirmTimeout: res.ConfirmTimeout,
 	}

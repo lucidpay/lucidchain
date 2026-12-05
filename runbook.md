@@ -58,7 +58,7 @@ nano ~/.lucidchain/config/app.toml
 ### Modify app.toml with nano
 
 ```toml
-minimum-gas-prices = "0ucheck"
+minimum-gas-prices = "0uxlcd"
 ```
 
 Press Ctrl+X, then Y, then Enter to save.
