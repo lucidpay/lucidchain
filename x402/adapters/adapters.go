@@ -1,5 +1,6 @@
 // Package adapters holds the Cosmos SDK / node implementations of the ports
 // defined in x402/facilitator.
+//
 
 package adapters
 
@@ -22,6 +23,7 @@ import (
 	codectypes "github.com/cosmos/cosmos-sdk/codec/types"
 	cryptotypes "github.com/cosmos/cosmos-sdk/crypto/types"
 	sdk "github.com/cosmos/cosmos-sdk/types"
+	sdkerrors "github.com/cosmos/cosmos-sdk/types/errors"
 	sdktx "github.com/cosmos/cosmos-sdk/types/tx"
 	signingtypes "github.com/cosmos/cosmos-sdk/types/tx/signing"
 	authsigning "github.com/cosmos/cosmos-sdk/x/auth/signing"
@@ -447,6 +449,12 @@ func (b *NodeBroadcaster) Broadcast(ctx context.Context, txBytes []byte) (string
 	}
 	if r.TxResponse == nil {
 		return "", errors.New("empty broadcast response")
+	}
+	// The node already holds these exact bytes in its mempool cache (a retry, or
+	// a takeover re-broadcasting after a timeout). That is "pending", not a
+	// failure: the caller confirms by polling the tx hash.
+	if r.TxResponse.Codespace == sdkerrors.RootCodespace && r.TxResponse.Code == sdkerrors.ErrTxInMempoolCache.ABCICode() {
+		return facilitator.TxHash(txBytes), nil
 	}
 	if r.TxResponse.Code != 0 {
 		return "", fmt.Errorf("checktx failed: code=%d codespace=%s log=%s",

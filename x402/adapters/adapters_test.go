@@ -2,10 +2,14 @@ package adapters
 
 // Tests for the real adapters, written against cosmos-sdk v0.55.0.
 //
-// run
+// NOT compiled or run by the author (no Go toolchain was available): run
 // `go test ./x402/adapters/...` and fix any compile error first. Everything
 // here is hermetic: an in-process fake gRPC node serves the auth, bank and tx
 // services, and transactions are really signed (secp256k1 and ML-DSA-65).
+//
+// NOT covered (add them with fixtures from your own chain): SIGN_MODE_DIRECT_AUX
+// and LEGACY_AMINO_JSON signatures, vesting accounts, multisig keys, and your
+// custom message types.
 
 import (
 	"bytes"
@@ -868,6 +872,16 @@ func TestBroadcast(t *testing.T) {
 		e.st.mu.Unlock()
 		hash, err := b.Broadcast(ctx, raw)
 		if err == nil || hash != "" || !strings.Contains(err.Error(), "insufficient funds") {
+			t.Fatalf("hash=%q err=%v", hash, err)
+		}
+	})
+
+	t.Run("tx already in the mempool cache is pending, not a failure", func(t *testing.T) {
+		e.st.mu.Lock()
+		e.st.bcCode, e.st.bcLog = 19, "tx already in mempool"
+		e.st.mu.Unlock()
+		hash, err := b.Broadcast(ctx, raw)
+		if err != nil || hash != facilitator.TxHash(raw) {
 			t.Fatalf("hash=%q err=%v", hash, err)
 		}
 	})

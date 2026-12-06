@@ -314,3 +314,79 @@ func TestSettleIdempotentAcrossRestart(t *testing.T) {
 		t.Fatalf("SECURITY: payment was broadcast again after restart (%d calls)", got)
 	}
 }
+
+// --- takeover ---------------------------------------------------------------
+
+func TestSQLStoreTakeOver(t *testing.T) {
+	ctx := context.Background()
+	st, closeFn := openSQLiteStore(t, t.TempDir()+"/p.db")
+	defer closeFn()
+
+	t0 := time.Unix(1_700_000_000, 0)
+	st.Now = func() time.Time { return t0 }
+	if _, claimed, _ := st.Claim(ctx, "k"); !claimed {
+		t.Fatal("seed claim")
+	}
+
+	// Not old enough yet.
+	if ok, err := st.TakeOver(ctx, "k", t0.Add(-time.Second)); err != nil || ok {
+		t.Fatalf("young claim taken over: ok=%v err=%v", ok, err)
+	}
+
+	// Old enough: the first caller wins and refreshes the age, the second loses.
+	st.Now = func() time.Time { return t0.Add(100 * time.Second) }
+	cutoff := t0.Add(50 * time.Second)
+	if ok, err := st.TakeOver(ctx, "k", cutoff); err != nil || !ok {
+		t.Fatalf("old claim not taken over: ok=%v err=%v", ok, err)
+	}
+	if ok, _ := st.TakeOver(ctx, "k", cutoff); ok {
+		t.Fatal("a claim was taken over twice")
+	}
+
+	// Completed and unknown keys are never taken over.
+	if err := st.Complete(ctx, "k", facilitator.SettleResponse{Success: true}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := st.TakeOver(ctx, "k", t0.Add(time.Hour)); ok {
+		t.Fatal("a completed record was taken over")
+	}
+	if ok, _ := st.TakeOver(ctx, "missing", t0.Add(time.Hour)); ok {
+		t.Fatal("a missing key was taken over")
+	}
+}
+
+func TestSQLStoreTakeOverIsExclusive(t *testing.T) {
+	ctx := context.Background()
+	st, closeFn := openSQLiteStore(t, t.TempDir()+"/p.db")
+	defer closeFn()
+
+	t0 := time.Unix(1_700_000_000, 0)
+	st.Now = func() time.Time { return t0 }
+	if _, claimed, _ := st.Claim(ctx, "k"); !claimed {
+		t.Fatal("seed claim")
+	}
+	st.Now = func() time.Time { return t0.Add(100 * time.Second) }
+
+	const n = 30
+	start := make(chan struct{})
+	var wg sync.WaitGroup
+	var mu sync.Mutex
+	winners := 0
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			if ok, err := st.TakeOver(ctx, "k", t0.Add(50*time.Second)); err == nil && ok {
+				mu.Lock()
+				winners++
+				mu.Unlock()
+			}
+		}()
+	}
+	close(start)
+	wg.Wait()
+	if winners != 1 {
+		t.Fatalf("SECURITY: %d callers took over the same claim, want exactly 1", winners)
+	}
+}

@@ -27,7 +27,7 @@ type PaymentRequirements struct {
 	Scheme            string            `json:"scheme"`
 	Network           string            `json:"network"` // CAIP-2, e.g. "cosmos:my-testnet-1"
 	Amount            string            `json:"amount"`  // integer string in base-denom units
-	Asset             string            `json:"asset"`   // base denom, e.g. "uxlcd"
+	Asset             string            `json:"asset"`   // base denom, e.g. "ucheck"
 	PayTo             string            `json:"payTo"`   // bech32 address
 	MaxTimeoutSeconds int64             `json:"maxTimeoutSeconds"`
 	Extra             RequirementsExtra `json:"extra"`
@@ -79,6 +79,10 @@ type SettleResponse struct {
 	Payer       string `json:"payer,omitempty"`
 	Transaction string `json:"transaction,omitempty"` // tx hash
 	Network     string `json:"network,omitempty"`
+	// Duplicate is true when this answer repeats an earlier settlement of the
+	// same signed tx instead of settling anything new. Extension field: resource
+	// servers should not serve a second time for a duplicate.
+	Duplicate bool `json:"duplicate,omitempty"`
 }
 
 type SupportedKind struct {

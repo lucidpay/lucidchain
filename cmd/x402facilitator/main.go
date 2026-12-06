@@ -62,6 +62,7 @@ func run(ctx context.Context, args []string, logOut io.Writer) error {
 	bech32Prefix := fs.String("bech32-prefix", "", "account address bech32 prefix of the chain, e.g. cosmos (required to start)")
 	extraModules := fs.String("module-accounts", "", "comma-separated extra module account names to refuse as payTo")
 	storeSpec := fs.String("store", "memory", "payment store: memory | sqlite:/path/to/x402.db (use sqlite in production)")
+	rejectDup := fs.Bool("reject-duplicate-settle", false, "answer a repeated /settle of an already-settled payment with already_settled instead of repeating the success (use if the resource server does not remember served paymentIds)")
 	staleAfter := fs.Duration("stale-after", 15*time.Minute, "age after which an unfinished settlement claim is reconciled (must exceed the tx expiry window plus the confirm timeout)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -115,6 +116,7 @@ func run(ctx context.Context, args []string, logOut io.Writer) error {
 	}
 	defer closeStore()
 	set.store = store
+	set.rejectDuplicates = *rejectDup
 	if sqlStore == nil {
 		log.Warn("using in-memory payment store: settlement claims are lost on restart; use -store sqlite:/path/to/x402.db in production")
 	} else {
@@ -185,6 +187,8 @@ type adapterSet struct {
 	chain       *adapters.GRPCChain
 	broadcaster *adapters.NodeBroadcaster
 	store       facilitator.PaymentStore // nil means an in-memory store
+
+	rejectDuplicates bool // see facilitator.Settler.RejectDuplicates
 }
 
 func newAdapters(res Resolved, bech32Prefix, chainID string, moduleNames []string) (*adapterSet, error) {
@@ -274,6 +278,8 @@ func buildHandler(res Resolved, token string, set *adapterSet) http.Handler {
 		Store:          store,
 		PollInterval:   res.PollInterval,
 		ConfirmTimeout: res.ConfirmTimeout,
+
+		RejectDuplicates: set.rejectDuplicates,
 	}
 	api := (&facilitator.Server{Verifier: verifier, Settler: settler}).Handler()
 

@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"math/big"
-	"strings"
 	"time"
 )
 
@@ -31,6 +30,7 @@ const (
 	ReasonInsufficientFunds    = "insufficient_funds"
 	ReasonSimulationFailed     = "simulation_failed"
 	ReasonInternal             = "internal_error"
+	ReasonAlreadySettled       = "already_settled"
 )
 
 // Size bounds. Every attacker-controlled size or number is bounded before it is
@@ -115,14 +115,8 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 	pr, pp := req.PaymentRequirements, req.PaymentPayload
 
 	// 1. Scheme / network / asset must match what this facilitator supports.
-	if pr.Scheme != SchemeExact || pp.Scheme != SchemeExact {
-		return nil, invalid(ReasonUnsupportedScheme)
-	}
-	if pr.Network != v.Policy.Network || pp.Network != v.Policy.Network {
-		return nil, invalid(ReasonUnsupportedNetwork)
-	}
-	if pr.Asset != v.Policy.Asset {
-		return nil, invalid(ReasonUnsupportedAsset)
+	if reason := v.checkParams(pr, pp); reason != "" {
+		return nil, invalid(reason)
 	}
 
 	// 2. Transport: only inline is implemented.
@@ -140,32 +134,10 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 		return nil, invalid(ReasonMalformedPayload)
 	}
 
-	// 4. Exactly one MsgSend, one signer, and nothing else.
-	if tx.MsgCount != 1 || tx.MsgTypeURL != MsgSendTypeURL || tx.SignerCount != 1 {
-		return nil, invalid(ReasonUnexpectedMessages)
-	}
-	if tx.From != tx.Signer {
-		return nil, invalid(ReasonUnexpectedMessages)
-	}
-
-	// 5. Recipient and amount: "exact" means exactly what was required.
-	if tx.To != pr.PayTo {
-		return nil, invalid(ReasonRecipientMismatch)
-	}
-	if len(pr.Amount) == 0 || len(pr.Amount) > maxAmountDigits {
-		return nil, invalid(ReasonAmountMismatch)
-	}
-	want, ok := new(big.Int).SetString(pr.Amount, 10)
-	if !ok || want.Sign() <= 0 || tx.Amount == nil || tx.Denom != pr.Asset || tx.Amount.Cmp(want) != 0 {
-		return nil, invalid(ReasonAmountMismatch)
-	}
-
-	// 6. Key type: payload claim, tx reality and policy must agree.
-	if tx.SignerKeyType != pp.Payload.KeyType || !v.Policy.AllowedKeyTypes[tx.SignerKeyType] {
-		return nil, invalid(ReasonKeyTypeNotAllowed)
-	}
-	if len(pr.Extra.KeyTypes) > 0 && !contains(pr.Extra.KeyTypes, tx.SignerKeyType) {
-		return nil, invalid(ReasonKeyTypeNotAllowed)
+	// 4-6. Message shape, recipient/amount, key type (see checkTxMatches).
+	want, reason := v.checkTxMatches(pr, pp, tx)
+	if reason != "" {
+		return nil, invalid(reason)
 	}
 
 	// 7. Unordered-tx rules and the expiry window.
@@ -193,11 +165,8 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 	}
 
 	// 8. Memo binds the payment to this request.
-	if !strings.HasPrefix(tx.Memo, v.Policy.MemoPrefix) {
-		return nil, invalid(ReasonMemoMismatch)
-	}
-	if pr.Extra.PaymentID != "" && strings.TrimPrefix(tx.Memo, v.Policy.MemoPrefix) != pr.Extra.PaymentID {
-		return nil, invalid(ReasonMemoMismatch)
+	if reason := v.checkMemo(pr, tx); reason != "" {
+		return nil, invalid(reason)
 	}
 
 	// 9. Fee fields. Payer-pays: none allowed. Sponsored: only our sponsor as payer.
@@ -244,6 +213,85 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 	}
 
 	return tx, VerifyResponse{IsValid: true, Payer: tx.From}
+}
+
+// checkParams is step 1: scheme, network and asset. It returns a reason code, or "".
+func (v *Verifier) checkParams(pr PaymentRequirements, pp PaymentPayload) string {
+	if pr.Scheme != SchemeExact || pp.Scheme != SchemeExact {
+		return ReasonUnsupportedScheme
+	}
+	if pr.Network != v.Policy.Network || pp.Network != v.Policy.Network {
+		return ReasonUnsupportedNetwork
+	}
+	if pr.Asset != v.Policy.Asset {
+		return ReasonUnsupportedAsset
+	}
+	return ""
+}
+
+// checkTxMatches is steps 4-6: the tx is one MsgSend by one signer, pays exactly
+// the required recipient and amount, and uses an allowed key type. It returns
+// the parsed required amount and a reason code, or "".
+func (v *Verifier) checkTxMatches(pr PaymentRequirements, pp PaymentPayload, tx *ParsedTx) (*big.Int, string) {
+	// 4. Exactly one MsgSend, one signer, and nothing else.
+	if tx.MsgCount != 1 || tx.MsgTypeURL != MsgSendTypeURL || tx.SignerCount != 1 {
+		return nil, ReasonUnexpectedMessages
+	}
+	if tx.From != tx.Signer {
+		return nil, ReasonUnexpectedMessages
+	}
+
+	// 5. Recipient and amount: "exact" means exactly what was required.
+	if tx.To != pr.PayTo {
+		return nil, ReasonRecipientMismatch
+	}
+	if len(pr.Amount) == 0 || len(pr.Amount) > maxAmountDigits {
+		return nil, ReasonAmountMismatch
+	}
+	want, ok := new(big.Int).SetString(pr.Amount, 10)
+	if !ok || want.Sign() <= 0 || tx.Amount == nil || tx.Denom != pr.Asset || tx.Amount.Cmp(want) != 0 {
+		return nil, ReasonAmountMismatch
+	}
+
+	// 6. Key type: payload claim, tx reality and policy must agree.
+	if tx.SignerKeyType != pp.Payload.KeyType || !v.Policy.AllowedKeyTypes[tx.SignerKeyType] {
+		return nil, ReasonKeyTypeNotAllowed
+	}
+	if len(pr.Extra.KeyTypes) > 0 && !contains(pr.Extra.KeyTypes, tx.SignerKeyType) {
+		return nil, ReasonKeyTypeNotAllowed
+	}
+	return want, ""
+}
+
+// checkMemo is step 8: the memo binds the payment to this request's paymentId.
+// The paymentId is REQUIRED. Without it any memo with the right prefix would
+// pass and one signed payment could be replayed against any other request.
+func (v *Verifier) checkMemo(pr PaymentRequirements, tx *ParsedTx) string {
+	if pr.Extra.PaymentID == "" {
+		return ReasonMemoMismatch
+	}
+	if tx.Memo != v.Policy.MemoPrefix+pr.Extra.PaymentID {
+		return ReasonMemoMismatch
+	}
+	return ""
+}
+
+// bindingReason checks that tx is what THIS request asks for, using only the
+// static checks (no clock, no chain state). Settle uses it before handing out a
+// stored outcome for an already-settled payment: a stored success belongs to one
+// signed tx, and must not be returned for a request with different requirements.
+func (v *Verifier) bindingReason(req VerifyRequest, tx *ParsedTx) string {
+	pr, pp := req.PaymentRequirements, req.PaymentPayload
+	if reason := v.checkParams(pr, pp); reason != "" {
+		return reason
+	}
+	if pp.Payload.Transport != TransportInline || pp.Payload.Tx == "" {
+		return ReasonUnsupportedTransport
+	}
+	if _, reason := v.checkTxMatches(pr, pp, tx); reason != "" {
+		return reason
+	}
+	return v.checkMemo(pr, tx)
 }
 
 func contains(list []string, s string) bool {

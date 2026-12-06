@@ -218,6 +218,14 @@ func TestSettleIsIdempotent(t *testing.T) {
 		t.Fatalf("expected success, got %+v", first)
 	}
 	second := s.Settle(context.Background(), goodReq())
+	// A repeat must carry the same outcome, flagged as a duplicate.
+	if !second.Duplicate {
+		t.Fatalf("a repeated settle must be flagged duplicate: %+v", second)
+	}
+	if first.Duplicate {
+		t.Fatalf("the first settle must not be flagged duplicate: %+v", first)
+	}
+	second.Duplicate = false // compare everything else
 	if second != first {
 		t.Fatalf("retry must return the first outcome: %+v vs %+v", second, first)
 	}

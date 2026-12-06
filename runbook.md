@@ -1575,15 +1575,13 @@ lucidchaind tx sidechain exit hospitality-platform-01 --from validator --chain-i
 
 ### How to use the x402 faciliatator
 
-*IMPORTANT: No persitent storage yet. Do not run this in production*
-
 Run the facilitator
 
 ```bash
 # run the facilitator
 cd ~/go/src/github.com/lucidpay/lucidchain
 X402_FACILITATOR_TOKEN=devtoken go run ./cmd/x402facilitator \
-  -config cmd/x402facilitator/x402-facilitator.json -bech32-prefix cosmos -allow-stubs
+  -config cmd/x402facilitator/x402-facilitator.json -bech32-prefix cosmos -store sqlite:../x402.db
 ```
 
 Open a new terminal. Create three wallets

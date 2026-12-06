@@ -161,6 +161,24 @@ func (s *SQLStore) Release(ctx context.Context, key string) error {
 	return nil
 }
 
+// TakeOver atomically re-owns an unfinished claim created at or before olderThan,
+// refreshing its age so no one else can take it too. It implements ClaimTaker.
+func (s *SQLStore) TakeOver(ctx context.Context, key string, olderThan time.Time) (bool, error) {
+	now := s.now().Unix()
+	res, err := s.db.ExecContext(ctx, s.q(
+		`UPDATE x402_payments SET created_at = ?, updated_at = ?
+		 WHERE payment_key = ? AND state = 'claimed' AND created_at <= ?`),
+		now, now, key, olderThan.Unix())
+	if err != nil {
+		return false, fmt.Errorf("x402 take over: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n == 1, nil
+}
+
 // StaleClaims lists unfinished claims created at or before olderThan, oldest first.
 func (s *SQLStore) StaleClaims(ctx context.Context, olderThan time.Time, limit int) ([]string, error) {
 	rows, err := s.db.QueryContext(ctx, s.q(

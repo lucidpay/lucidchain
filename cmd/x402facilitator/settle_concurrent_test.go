@@ -113,7 +113,7 @@ func concRequest() (facilitator.SettleRequest, []byte) {
 		PaymentRequirements: facilitator.PaymentRequirements{
 			Scheme: "exact", Network: concNetwork, Amount: "1000", Asset: "uxlcd",
 			PayTo: "cosmos1payee", MaxTimeoutSeconds: 60,
-			Extra: facilitator.RequirementsExtra{Flow: "send"},
+			Extra: facilitator.RequirementsExtra{Flow: "send", PaymentID: "abc"},
 		},
 	}, raw
 }
