@@ -75,8 +75,11 @@ pay() { # pay <key-name> <pubkey-type-url> <gas> <fees>
   out=$(curl -sS -H "Authorization: Bearer $TOKEN" -d @"$key.req.json" "$FAC/settle")
   echo "$out"
 
-  echo "--- /settle again (must return the SAME result, not pay twice)"
+  echo "--- /settle again (must be REFUSED with already_settled; never a second success)"
   curl -sS -H "Authorization: Bearer $TOKEN" -d @"$key.req.json" "$FAC/settle"; echo
+
+  echo "--- /verify after settling (must now be invalid: the tx is already on chain)"
+  curl -sS -H "Authorization: Bearer $TOKEN" -d @"$key.req.json" "$FAC/verify"; echo
 
   local hash
   hash=$(echo "$out" | jq -r '.transaction // empty')

@@ -9,7 +9,8 @@
 // The chain-id is taken from the configured network ("cosmos:<chain-id>") and
 // is what every payer signature is verified against.
 //
-
+// The binary refuses to start while adapters.Implemented is false (unless
+// -allow-stubs is given);
 package main
 
 import (
@@ -62,7 +63,7 @@ func run(ctx context.Context, args []string, logOut io.Writer) error {
 	bech32Prefix := fs.String("bech32-prefix", "", "account address bech32 prefix of the chain, e.g. cosmos (required to start)")
 	extraModules := fs.String("module-accounts", "", "comma-separated extra module account names to refuse as payTo")
 	storeSpec := fs.String("store", "memory", "payment store: memory | sqlite:/path/to/x402.db (use sqlite in production)")
-	rejectDup := fs.Bool("reject-duplicate-settle", false, "answer a repeated /settle of an already-settled payment with already_settled instead of repeating the success (use if the resource server does not remember served paymentIds)")
+	allowDup := fs.Bool("allow-duplicate-settle", false, "answer a repeated /settle of an already-settled payment with the original success (flagged duplicate:true) instead of already_settled; only for resource servers that retry /settle and remember served paymentIds")
 	staleAfter := fs.Duration("stale-after", 15*time.Minute, "age after which an unfinished settlement claim is reconciled (must exceed the tx expiry window plus the confirm timeout)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -109,6 +110,20 @@ func run(ctx context.Context, args []string, logOut io.Writer) error {
 		return err
 	}
 	defer set.Close()
+	set.logf = func(format string, args ...any) { log.Warn(fmt.Sprintf(format, args...)) }
+
+	// Settlement is confirmed by looking the tx up by hash, which a node with
+	// [tx_index] indexer = "null" cannot do: every payment would end as a timeout
+	// even when it landed. Refuse to run against such a node.
+	pctx, cancelProbe := context.WithTimeout(ctx, 10*time.Second)
+	probeErr := set.broadcaster.CheckTxLookup(pctx)
+	cancelProbe()
+	switch {
+	case errors.Is(probeErr, facilitator.ErrTxIndexingDisabled):
+		return fmt.Errorf("the node at %s has transaction indexing disabled ([tx_index] indexer = \"null\"), so settlements cannot be confirmed: set indexer = \"kv\" in the node's config.toml and restart it", res.GRPCAddr)
+	case probeErr != nil:
+		log.Warn("could not verify that the node can look up transactions (is it reachable?)", "err", probeErr)
+	}
 
 	store, sqlStore, closeStore, err := openStore(ctx, *storeSpec)
 	if err != nil {
@@ -116,7 +131,7 @@ func run(ctx context.Context, args []string, logOut io.Writer) error {
 	}
 	defer closeStore()
 	set.store = store
-	set.rejectDuplicates = *rejectDup
+	set.allowDuplicates = *allowDup
 	if sqlStore == nil {
 		log.Warn("using in-memory payment store: settlement claims are lost on restart; use -store sqlite:/path/to/x402.db in production")
 	} else {
@@ -188,7 +203,8 @@ type adapterSet struct {
 	broadcaster *adapters.NodeBroadcaster
 	store       facilitator.PaymentStore // nil means an in-memory store
 
-	rejectDuplicates bool // see facilitator.Settler.RejectDuplicates
+	allowDuplicates bool // default false: a repeated /settle is refused (already_settled)
+	logf            func(format string, args ...any)
 }
 
 func newAdapters(res Resolved, bech32Prefix, chainID string, moduleNames []string) (*adapterSet, error) {
@@ -267,20 +283,10 @@ func buildHandler(res Resolved, token string, set *adapterSet) http.Handler {
 		Parser: set.parser,
 		Sig:    set.verifier,
 		Chain:  set.chain,
+		// Refuse payments whose tx is already on chain (Simulate cannot tell).
+		Lookup: set.broadcaster,
 	}
-	store := set.store
-	if store == nil {
-		store = facilitator.NewMemoryStore()
-	}
-	settler := &facilitator.Settler{
-		Verifier:       verifier,
-		Broadcaster:    set.broadcaster,
-		Store:          store,
-		PollInterval:   res.PollInterval,
-		ConfirmTimeout: res.ConfirmTimeout,
-
-		RejectDuplicates: set.rejectDuplicates,
-	}
+	settler := buildSettler(res, set, verifier)
 	api := (&facilitator.Server{Verifier: verifier, Settler: settler}).Handler()
 
 	mux := http.NewServeMux()
@@ -288,8 +294,39 @@ func buildHandler(res Resolved, token string, set *adapterSet) http.Handler {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("ok"))
 	})
+	// /readyz: ready only if the node can look transactions up (needed to confirm
+	// settlements). Public like /healthz; it reveals no detail.
+	mux.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
+		rctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+		defer cancel()
+		if err := set.broadcaster.CheckTxLookup(rctx); err != nil {
+			http.Error(w, "not ready: transaction lookup unavailable", http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
 	mux.Handle("/", requireToken(token, api))
 	return mux
+}
+
+// buildSettler wires the settler. A repeated /settle of an already-settled
+// payment is refused unless -allow-duplicate-settle was given.
+func buildSettler(res Resolved, set *adapterSet, verifier *facilitator.Verifier) *facilitator.Settler {
+	store := set.store
+	if store == nil {
+		store = facilitator.NewMemoryStore()
+	}
+	return &facilitator.Settler{
+		Verifier:       verifier,
+		Broadcaster:    set.broadcaster,
+		Store:          store,
+		PollInterval:   res.PollInterval,
+		ConfirmTimeout: res.ConfirmTimeout,
+
+		RejectDuplicates: !set.allowDuplicates,
+		Logf:             set.logf,
+	}
 }
 
 // requireToken protects every route except GET /supported when a token is set.

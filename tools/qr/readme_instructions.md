@@ -58,7 +58,7 @@ nano $QR_HOME/config/app.toml
 
 **modify using nano**
 
-minimum-gas-prices = "0ucheck" 
+minimum-gas-prices = "0uxlcd" 
 
 **Ctrl+x and y to save**
 
@@ -66,9 +66,9 @@ minimum-gas-prices = "0ucheck"
 
 lucidchaind keys add qr_validator --key-type ml_dsa_65
 
-lucidchaind genesis add-genesis-account qr_validator 100000000stake,1000000001000ucheck
+lucidchaind genesis add-genesis-account qr_validator 1000000001000uxlcd
 
-lucidchaind genesis gentx qr_validator 1000000stake --chain-id my-testnet-1
+lucidchaind genesis gentx qr_validator 1000000uxlcd --chain-id my-testnet-1
 
 lucidchaind genesis collect-gentxs
 

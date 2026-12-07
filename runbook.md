@@ -1638,7 +1638,7 @@ Test negative cases
 # execute the negative script
 export X402_FACILITATOR_TOKEN=devtoken
 chmod +x ./tools/x402/x402-negative.sh
-./tools/x402/x402-negative.sh
+DENOM=uxlcd ./tools/x402/x402-negative.sh
 ```
 
 

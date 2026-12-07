@@ -10,6 +10,7 @@ import (
 
 // Invalid-reason codes returned in VerifyResponse.InvalidReason.
 const (
+	ReasonUnsupportedVersion   = "unsupported_version"
 	ReasonUnsupportedScheme    = "unsupported_scheme"
 	ReasonUnsupportedNetwork   = "unsupported_network"
 	ReasonUnsupportedAsset     = "unsupported_asset"
@@ -85,6 +86,11 @@ type Policy struct {
 	MinFeeBalance *big.Int
 }
 
+// TxLookup finds a transaction by hash. A Broadcaster satisfies it.
+type TxLookup interface {
+	TxResult(ctx context.Context, txHash string) (found bool, code uint32, rawLog string, err error)
+}
+
 // Verifier performs the spec's verification steps.
 type Verifier struct {
 	Policy Policy
@@ -92,6 +98,12 @@ type Verifier struct {
 	Sig    SignatureVerifier
 	Chain  ChainReader
 	Now    func() time.Time // injectable clock; defaults to time.Now
+
+	// Lookup, if set, is used to refuse a payment whose tx is ALREADY on chain.
+	// This is needed because Simulate skips the unordered-nonce check, so a
+	// replayed or already-settled unordered tx still simulates fine. Set it in
+	// production.
+	Lookup TxLookup
 }
 
 func (v *Verifier) now() time.Time {
@@ -112,6 +124,10 @@ func (v *Verifier) Verify(ctx context.Context, req VerifyRequest) VerifyResponse
 }
 
 func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, VerifyResponse) {
+	// 0. Protocol version.
+	if reason := v.checkVersion(req); reason != "" {
+		return nil, invalid(reason)
+	}
 	pr, pp := req.PaymentRequirements, req.PaymentPayload
 
 	// 1. Scheme / network / asset must match what this facilitator supports.
@@ -212,7 +228,33 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 		return nil, invalid(ReasonSimulationFailed)
 	}
 
+	// 14. Not already on chain. Simulate does NOT check the unordered nonce, so
+	// without this a payment that already settled (or was broadcast by the payer)
+	// would verify as valid, and /settle could report success for it.
+	if v.Lookup != nil {
+		found, _, _, err := v.Lookup.TxResult(ctx, TxHash(tx.Raw))
+		if err != nil {
+			return nil, invalid(ReasonInternal) // unknown: fail closed
+		}
+		if found {
+			return nil, invalid(ReasonAlreadySettled) // landed, with any result code: its nonce is spent
+		}
+	}
+
 	return tx, VerifyResponse{IsValid: true, Payer: tx.From}
+}
+
+// checkVersion refuses any x402 version other than X402Version. The version in
+// the payload is required; the envelope's own copy may be omitted (0) but, when
+// present, must agree.
+func (v *Verifier) checkVersion(req VerifyRequest) string {
+	if req.PaymentPayload.X402Version != X402Version {
+		return ReasonUnsupportedVersion
+	}
+	if req.X402Version != 0 && req.X402Version != X402Version {
+		return ReasonUnsupportedVersion
+	}
+	return ""
 }
 
 // checkParams is step 1: scheme, network and asset. It returns a reason code, or "".
@@ -282,6 +324,9 @@ func (v *Verifier) checkMemo(pr PaymentRequirements, tx *ParsedTx) string {
 // signed tx, and must not be returned for a request with different requirements.
 func (v *Verifier) bindingReason(req VerifyRequest, tx *ParsedTx) string {
 	pr, pp := req.PaymentRequirements, req.PaymentPayload
+	if reason := v.checkVersion(req); reason != "" {
+		return reason
+	}
 	if reason := v.checkParams(pr, pp); reason != "" {
 		return reason
 	}

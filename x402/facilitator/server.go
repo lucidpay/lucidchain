@@ -45,7 +45,7 @@ func (s *Server) handleSupported(w http.ResponseWriter, r *http.Request) {
 		feeMode = "sponsored"
 	}
 	writeJSON(w, http.StatusOK, SupportedResponse{Kinds: []SupportedKind{{
-		X402Version: 2,
+		X402Version: X402Version,
 		Scheme:      SchemeExact,
 		Network:     p.Network,
 		Extra: RequirementsExtra{

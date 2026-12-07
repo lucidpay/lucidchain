@@ -6,9 +6,12 @@
 // logic can be unit-tested and the adapters written and checked against your
 // exact SDK version (v0.55.x) separately.
 //
-// STATUS: draft. Wire field names follow the x402 v2 style but MUST be checked
-// against the current spec before you publish a scheme.
+
 package facilitator
+
+// X402Version is the only x402 protocol version this facilitator speaks.
+// /supported advertises it, and /verify and /settle refuse anything else.
+const X402Version = 2
 
 // Scheme and flow identifiers.
 const (
@@ -27,7 +30,7 @@ type PaymentRequirements struct {
 	Scheme            string            `json:"scheme"`
 	Network           string            `json:"network"` // CAIP-2, e.g. "cosmos:my-testnet-1"
 	Amount            string            `json:"amount"`  // integer string in base-denom units
-	Asset             string            `json:"asset"`   // base denom, e.g. "ucheck"
+	Asset             string            `json:"asset"`   // base denom, e.g. "uxlcd"
 	PayTo             string            `json:"payTo"`   // bech32 address
 	MaxTimeoutSeconds int64             `json:"maxTimeoutSeconds"`
 	Extra             RequirementsExtra `json:"extra"`

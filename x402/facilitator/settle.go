@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -15,7 +16,17 @@ const (
 	ReasonBroadcastFailed      = "broadcast_failed"
 	ReasonTxFailed             = "tx_failed"
 	ReasonConfirmTimeout       = "confirmation_timeout"
+
+	// ReasonTxLookupUnavailable means the node could not tell whether the tx
+	// landed (lookup error, or tx indexing disabled). The claim is KEPT: the tx
+	// may well have landed, so it is never released or re-broadcast on this basis.
+	ReasonTxLookupUnavailable = "tx_lookup_unavailable"
 )
+
+// ErrTxIndexingDisabled is returned (wrapped) by a Broadcaster's TxResult when
+// the node cannot look transactions up by hash, e.g. CometBFT with
+// [tx_index] indexer = "null". Settlement cannot be confirmed against such a node.
+var ErrTxIndexingDisabled = errors.New("node transaction indexing is disabled")
 
 func hashBytes(b []byte) []byte { h := sha256.Sum256(b); return h[:] }
 
@@ -40,6 +51,15 @@ type Settler struct {
 	// tx hash) instead of repeating the success. Use it when the resource server
 	// does not itself remember which paymentIds it has already served.
 	RejectDuplicates bool
+
+	// Logf, if set, receives operational warnings (failed tx lookups). Optional.
+	Logf func(format string, args ...any)
+}
+
+func (s *Settler) logf(format string, args ...any) {
+	if s.Logf != nil {
+		s.Logf(format, args...)
+	}
 }
 
 // ClaimTaker is implemented by stores that can hand an orphaned claim (a crashed
@@ -80,6 +100,11 @@ func (s *Settler) Settle(ctx context.Context, req SettleRequest) SettleResponse 
 		return SettleResponse{Success: false, ErrorReason: reason, Payer: payer, Network: network}
 	}
 
+	// Wrong protocol version: refuse before any decoding or claiming.
+	if reason := s.Verifier.checkVersion(req); reason != "" {
+		return fail(reason, "")
+	}
+
 	// Cheap decode first so we can claim before doing any chain work.
 	raw, ok := decodeTxPayload(req.PaymentPayload.Payload.Tx)
 	if !ok {
@@ -114,8 +139,13 @@ func (s *Settler) Settle(ctx context.Context, req SettleRequest) SettleResponse 
 		}
 
 		// Unfinished claim: resolve it now.
-		if resp, done := s.resolveFromChain(ctx, key, tx, hash, network); done {
+		switch resp, outcome := s.resolveFromChain(ctx, key, tx, hash, network); outcome {
+		case lookupResolved:
 			return resp
+		case lookupFailed:
+			// We cannot tell whether it landed, so we must not take over (a
+			// re-broadcast) or release. Keep the claim.
+			return fail(ReasonTxLookupUnavailable, tx.From)
 		}
 		if !s.takeOver(ctx, key) {
 			return fail(ReasonSettlementInProgress, tx.From) // a live settlement may still own it
@@ -126,16 +156,28 @@ func (s *Settler) Settle(ctx context.Context, req SettleRequest) SettleResponse 
 	return s.run(ctx, req, tx, raw, hash, key, network, fail)
 }
 
+type lookupOutcome int
+
+const (
+	lookupNotFound lookupOutcome = iota // the node says the tx is not on chain
+	lookupResolved                      // it landed; the outcome was recorded
+	lookupFailed                        // the lookup itself failed: UNKNOWN
+)
+
 // resolveFromChain records and returns the outcome if the tx has already landed.
-func (s *Settler) resolveFromChain(ctx context.Context, key string, tx *ParsedTx, hash, network string) (SettleResponse, bool) {
+func (s *Settler) resolveFromChain(ctx context.Context, key string, tx *ParsedTx, hash, network string) (SettleResponse, lookupOutcome) {
 	found, code, _, err := s.Broadcaster.TxResult(ctx, hash)
-	if err != nil || !found {
-		return SettleResponse{}, false
+	if err != nil {
+		s.logf("x402: tx lookup failed for %s: %v", hash, err)
+		return SettleResponse{}, lookupFailed
+	}
+	if !found {
+		return SettleResponse{}, lookupNotFound
 	}
 	if code != 0 {
-		return s.finish(ctx, key, SettleResponse{Success: false, ErrorReason: ReasonTxFailed, Payer: tx.From, Transaction: hash, Network: network}), true
+		return s.finish(ctx, key, SettleResponse{Success: false, ErrorReason: ReasonTxFailed, Payer: tx.From, Transaction: hash, Network: network}), lookupResolved
 	}
-	return s.finish(ctx, key, SettleResponse{Success: true, Payer: tx.From, Transaction: hash, Network: network}), true
+	return s.finish(ctx, key, SettleResponse{Success: true, Payer: tx.From, Transaction: hash, Network: network}), lookupResolved
 }
 
 // takeOver reports whether this caller now owns an unfinished, old-enough claim.
@@ -161,10 +203,19 @@ func (s *Settler) run(ctx context.Context, req SettleRequest, tx *ParsedTx, raw 
 	}
 
 	if _, err := s.Broadcaster.Broadcast(ctx, raw); err != nil {
-		// The error may be ambiguous (timeout after acceptance). Re-broadcasting
-		// identical bytes is safe, but check whether it already landed first.
-		if found, code, _, qerr := s.Broadcaster.TxResult(ctx, hash); qerr == nil && found && code == 0 {
+		// The error may be ambiguous (timeout after acceptance). Check whether the
+		// tx landed before deciding it did not.
+		found, code, _, qerr := s.Broadcaster.TxResult(ctx, hash)
+		switch {
+		case qerr != nil:
+			// Cannot tell whether it landed: releasing the claim here could
+			// report "failed" for a payment that was in fact made.
+			s.logf("x402: broadcast error (%v) and tx lookup failed for %s: %v", err, hash, qerr)
+			return fail(ReasonTxLookupUnavailable, tx.From)
+		case found && code == 0:
 			return s.finish(ctx, key, SettleResponse{Success: true, Payer: tx.From, Transaction: hash, Network: network})
+		case found:
+			return s.finish(ctx, key, SettleResponse{Success: false, ErrorReason: ReasonTxFailed, Payer: tx.From, Transaction: hash, Network: network})
 		}
 		_ = s.Store.Release(detach(ctx), key)
 		return fail(ReasonBroadcastFailed, tx.From)
@@ -179,6 +230,15 @@ func (s *Settler) run(ctx context.Context, req SettleRequest, tx *ParsedTx, raw 
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
 
+	var lookupErr error
+	// Leave the claim in place on timeout: the tx may still land. A retry
+	// resolves it from the chain (or takes it over once it is old enough).
+	timedOut := func() SettleResponse {
+		if lookupErr != nil {
+			return fail(ReasonTxLookupUnavailable, tx.From) // we never got an answer at all
+		}
+		return fail(ReasonConfirmTimeout, tx.From)
+	}
 	for {
 		found, code, _, err := s.Broadcaster.TxResult(ctx, hash)
 		if err == nil && found {
@@ -187,13 +247,20 @@ func (s *Settler) run(ctx context.Context, req SettleRequest, tx *ParsedTx, raw 
 			}
 			return s.finish(ctx, key, SettleResponse{Success: true, Payer: tx.From, Transaction: hash, Network: network})
 		}
+		if err != nil {
+			lookupErr = err
+			s.logf("x402: tx lookup failed for %s: %v", hash, err)
+			if errors.Is(err, ErrTxIndexingDisabled) {
+				return fail(ReasonTxLookupUnavailable, tx.From) // will never succeed: do not wait
+			}
+		} else {
+			lookupErr = nil
+		}
 		select {
 		case <-ctx.Done():
-			// Leave the claim in place: the tx may still land. A retry resolves
-			// it from the chain (or takes it over once it is old enough).
-			return fail(ReasonConfirmTimeout, tx.From)
+			return timedOut()
 		case <-deadline.C:
-			return fail(ReasonConfirmTimeout, tx.From)
+			return timedOut()
 		case <-tick.C:
 		}
 	}

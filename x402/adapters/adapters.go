@@ -1,6 +1,5 @@
 // Package adapters holds the Cosmos SDK / node implementations of the ports
 // defined in x402/facilitator.
-//
 
 package adapters
 
@@ -10,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+	"strings"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -34,6 +34,8 @@ import (
 	"github.com/lucidpay/lucidchain/x402/facilitator"
 )
 
+// Implemented: flip to true only after the tests listed at the bottom pass
+// against real transactions from your chain (classic AND ML-DSA-65 signed).
 const Implemented = true
 
 // ErrNotImplemented is kept for callers/tests that still reference it.
@@ -463,6 +465,30 @@ func (b *NodeBroadcaster) Broadcast(ctx context.Context, txBytes []byte) (string
 	return r.TxResponse.TxHash, nil
 }
 
+// classifyLookupErr marks the "node cannot look txs up" case, which no retry
+// will fix. VERIFIED against CometBFT v0.40.0: with [tx_index] indexer = "null"
+// the node answers "transaction indexing is disabled" (RPC) or "indexing is
+// disabled (set 'tx_index = "kv"' in config)" (null indexer), and the SDK's
+// GetTx passes that through as a plain error rather than NotFound.
+func classifyLookupErr(err error) error {
+	if strings.Contains(strings.ToLower(err.Error()), "indexing is disabled") {
+		return fmt.Errorf("%w: %v", facilitator.ErrTxIndexingDisabled, err)
+	}
+	return err
+}
+
+// CheckTxLookup probes whether the node can look transactions up by hash, which
+// settlement confirmation depends on. A random hash must come back "not found";
+// "indexing disabled" is reported as facilitator.ErrTxIndexingDisabled. Any other
+// error (node unreachable, ...) is returned as is, so callers can tell the two apart.
+func (b *NodeBroadcaster) CheckTxLookup(ctx context.Context) error {
+	_, err := b.tx.GetTx(ctx, &sdktx.GetTxRequest{Hash: strings.Repeat("0", 64)})
+	if err == nil || status.Code(err) == codes.NotFound {
+		return nil
+	}
+	return classifyLookupErr(err)
+}
+
 // TxResult returns (found, code, rawLog, err). NotFound is found=false, not an error.
 func (b *NodeBroadcaster) TxResult(ctx context.Context, hash string) (bool, uint32, string, error) {
 	r, err := b.tx.GetTx(ctx, &sdktx.GetTxRequest{Hash: hash})
@@ -470,7 +496,7 @@ func (b *NodeBroadcaster) TxResult(ctx context.Context, hash string) (bool, uint
 		if status.Code(err) == codes.NotFound { // VERIFIED: x/auth/tx/service.go
 			return false, 0, "", nil
 		}
-		return false, 0, "", err
+		return false, 0, "", classifyLookupErr(err)
 	}
 	if r.TxResponse == nil {
 		return false, 0, "", errors.New("empty tx response")

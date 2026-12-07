@@ -4,10 +4,6 @@
 # Companion to x402-e2e.sh (same prerequisites: facilitator running, funded
 # payer-classic and payer-pq keys, payee key, jq and curl).
 #
-# NOT run by the author: read the output. Nothing here is ever broadcast by this
-# script; /settle is called only to prove it refuses. A control payment (expected
-# VALID on /verify, never settled) shows the setup itself is sound.
-#
 #   export X402_FACILITATOR_TOKEN=devtoken
 #   ./x402-negative.sh
 set -uo pipefail
@@ -134,6 +130,14 @@ if build c1; then
 
   jq '.paymentRequirements.scheme = "upto"' "$W/c1.json" | jq --arg a "$AMOUNT" '.paymentRequirements.amount = $a' > "$W/c6.json"
   expect_reject "wrong scheme" unsupported_scheme "$W/c6.json"
+
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" \
+    | jq '.paymentPayload.x402Version = 1' > "$W/c6v.json"
+  expect_reject "wrong x402 version in the payload" unsupported_version "$W/c6v.json"
+
+  mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" \
+    | jq '.x402Version = 3' > "$W/c6w.json"
+  expect_reject "x402 version disagrees with the envelope" unsupported_version "$W/c6w.json"
 
   mkreq "$TXB64" $CT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" \
     | jq '.paymentPayload.payload.transport = "reference"' > "$W/c7.json"
