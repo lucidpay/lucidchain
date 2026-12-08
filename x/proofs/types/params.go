@@ -8,8 +8,15 @@ import (
 	sdk "github.com/cosmos/cosmos-sdk/types"
 )
 
-// MaxDescriptionBytes bounds VerifierRegistration.description.
-const MaxDescriptionBytes = 1024
+const (
+	// DefaultMaxProofBytes is provisional; size it from measured proofs.
+	DefaultMaxProofBytes = 512 * 1024
+	// MaxProofBytesCeiling stops params from exceeding what a tx can carry.
+	// It leaves headroom under a 1 MiB mempool max_tx_bytes.
+	MaxProofBytesCeiling = 512 * 1024
+	// MaxDescriptionBytes bounds VerifierRegistration.description.
+	MaxDescriptionBytes = 1024
+)
 
 // NewParams creates a new Params instance.
 func NewParams() Params {
@@ -21,7 +28,7 @@ func NewParams() Params {
 func DefaultParams() Params {
 	return Params{
 		BaseVerificationFee:     math.ZeroInt(),
-		MaxProofBytes:           8192,
+		MaxProofBytes:           DefaultMaxProofBytes,
 		MaxPublicInputBytes:     4096,
 		FeeDenom:                sdk.DefaultBondDenom,
 		MaxVerificationKeyBytes: 65536,
@@ -38,6 +45,9 @@ func (p Params) Validate() error {
 	}
 	if p.MaxProofBytes == 0 {
 		return fmt.Errorf("max_proof_bytes must be positive")
+	}
+	if p.MaxProofBytes > MaxProofBytesCeiling {
+		return fmt.Errorf("max_proof_bytes %d exceeds ceiling %d", p.MaxProofBytes, MaxProofBytesCeiling)
 	}
 	if p.MaxPublicInputBytes == 0 {
 		return fmt.Errorf("max_public_input_bytes must be positive")

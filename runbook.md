@@ -791,7 +791,7 @@ export PROVER=$PWD/rust_reference/target/release/av-zone-prove   # workspace tar
 
 1. Generate the trip spec once, then freeze it
 ```bash
-./tools/prove/make-demo-spec.sh 256 > /tmp/trip.txt
+./tools/prove/make-demo-spec.sh 1024 > /tmp/trip.txt
 mkdir -p $OUT && cp /tmp/trip.txt $OUT/trip.txt     # never regenerate: the salt changes the digest
 export ZK_ROOT=$($PROVER /tmp/trip.txt --digest-only)
 echo -n "$ZK_ROOT" | wc -c                           # must be 64
