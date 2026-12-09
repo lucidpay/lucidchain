@@ -43,17 +43,33 @@ mktx() {
   done
   local gas=$GAS_CLASSIC fees=$FEES_CLASSIC
   if [ "$key" = payer-pq ]; then gas=$GAS_PQ; fees=$FEES_PQ; fi
-  local uflags=()
-  if [ "$unordered" = yes ]; then uflags=(--unordered --timeout-duration "$timeout"); fi
+
+  # Unordered txs are signed offline with sequence 0, because online signing
+  # fills in the on-chain sequence. Ordered txs are still signed online.
+  local uflags=() sflags=(--node "$NODE")
+  if [ "$unordered" = yes ]; then
+    uflags=(--unordered --timeout-duration "$timeout")
+    # Query before generating, so it does not use up the timeout.
+    local addr info accnum
+    addr=$($BIN keys show "$key" -a) || return 1
+    info=$($BIN q auth account-info "$addr" --node "$NODE" -o json) || return 1
+    accnum=$(jq -r '.info.account_number // "0"' <<<"$info") || return 1
+    sflags=(--offline --account-number "$accnum" --sequence 0)
+  fi
 
   $BIN tx bank send "$key" "$to" "${amount}${DENOM}" ${uflags[@]+"${uflags[@]}"} \
     --note "x402:neg-$name-$RUN" --gas "$gas" --fees "$fees" \
     --chain-id "$CHAIN" --node "$NODE" ${extra[@]+"${extra[@]}"} \
     --generate-only > "$W/$name.unsigned.json" 2>"$W/$name.err" || { cat "$W/$name.err" >&2; return 1; }
 
-  $BIN tx sign "$W/$name.unsigned.json" --from "$key" --chain-id "$chain" --node "$NODE" \
-    --sign-mode direct ${uflags[@]+"${uflags[@]}"} > "$W/$name.signed.json" 2>"$W/$name.err" \
+  $BIN tx sign "$W/$name.unsigned.json" --from "$key" --chain-id "$chain" \
+    --sign-mode direct "${sflags[@]}" > "$W/$name.signed.json" 2>"$W/$name.err" \
     || { cat "$W/$name.err" >&2; return 1; }
+
+  if [ "$unordered" = yes ]; then
+    jq -e '.body.unordered == true and ((.auth_info.signer_infos[0].sequence // "0") == "0")' \
+      "$W/$name.signed.json" >/dev/null || { echo "$name: bad unordered/sequence" >&2; return 1; }
+  fi
 
   if [ -n "$tamper" ]; then   # change the amount AFTER signing: a forgery attempt
     jq --arg a "$tamper" '.body.messages[0].amount[0].amount = $a' "$W/$name.signed.json" > "$W/$name.t.json" \

@@ -40,18 +40,28 @@ pay() { # pay <key-name> <pubkey-type-url> <gas> <fees>
 
   echo "=== $key ($keytype) paymentId=$pid"
 
+  # Look up the account number first, so the query does not use up the timeout.
+  local addr info accnum
+  addr=$($BIN keys show "$key" -a)
+  info=$($BIN q auth account-info "$addr" --node "$NODE" -o json)
+  accnum=$(echo "$info" | jq -r '.info.account_number // "0"')
+
   $BIN tx bank send "$key" "$PAYTO" "${AMOUNT}${DENOM}" \
     --unordered --timeout-duration "$TIMEOUT" --note "x402:$pid" \
     --gas "$gas" --fees "$fees" --chain-id "$CHAIN" --node "$NODE" \
     --generate-only > "$key.unsigned.json"
 
-  # --unordered again here: without it, sign fills in the account's current
-  # sequence and the facilitator rejects the tx (sequence_must_be_zero).
-  $BIN tx sign "$key.unsigned.json" --from "$key" --chain-id "$CHAIN" --node "$NODE" \
-    --sign-mode direct --unordered --timeout-duration "$TIMEOUT" > "$key.signed.json"
+  # Online signing fills in the on-chain sequence even for unordered txs, so
+  # sign offline with sequence 0. The unsigned file already carries
+  # unordered=true and the timeout. 
+  $BIN tx sign "$key.unsigned.json" --from "$key" --chain-id "$CHAIN" \
+    --offline --account-number "$accnum" --sequence 0 \
+    --sign-mode direct > "$key.signed.json"
 
   echo "sanity (expect unordered=true, sequence \"0\"):"
   jq '{unordered: .body.unordered, timeout: .body.timeout_timestamp, memo: .body.memo, sequence: .auth_info.signer_infos[0].sequence}' "$key.signed.json"
+  jq -e '.body.unordered == true and ((.auth_info.signer_infos[0].sequence // "0") == "0")' \
+    "$key.signed.json" >/dev/null || { echo "bad unordered/sequence" >&2; exit 1; }
 
   local tx
   tx=$($BIN tx encode "$key.signed.json")           # base64 TxRaw = the payload "tx" field
