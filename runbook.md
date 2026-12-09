@@ -728,6 +728,8 @@ You should see something similar to this:
 
 First increase the size of the proof bytes
 
+*IMPORTANT: No need for this step anymore but kept for testing*
+
 ```bash
 export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
 cat << EOF > ~/tmp_workarea/json/increase-params.json
@@ -1623,6 +1625,8 @@ lucidchaind q bank balances "$(lucidchaind keys show payer-pq -a)"
 ```
 
 Execute 2 transactions
+
+*Unordered txs: tx sign run online stamps the account's current sequence, which the chain rejects (ADR 070). Sign with --offline --account-number <n> --sequence 0 instead, and don't pass --unordered to tx sign; the unsigned file already carries it.*
 
 ```bash
 # execute the script

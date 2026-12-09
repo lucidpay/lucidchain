@@ -82,22 +82,6 @@ var (
 		{Account: sidechainmoduletypes.ModuleName, Permissions: []string{authtypes.Burner}},
 	}
 
-	// blocked account addresses
-	blockAccAddrs = []string{
-		authtypes.FeeCollectorName,
-		distrtypes.ModuleName,
-		minttypes.ModuleName,
-		stakingtypes.BondedPoolName,
-		stakingtypes.NotBondedPoolName,
-		// NEW: added the following module accounts to the blocked list
-		sidechainmoduletypes.ModuleName,
-		attestormoduletypes.ModuleName,
-		checkpointmoduletypes.ModuleName,
-		proofsmoduletypes.ModuleName,
-		// We allow the following module accounts to receive funds:
-		// govtypes.ModuleName
-	}
-
 	// application configuration (used by depinject)
 	appConfig = appconfig.Compose(&appv1alpha1.Config{
 		Modules: []*appv1alpha1.ModuleConfig{
@@ -188,9 +172,9 @@ var (
 			},
 			{
 				Name: banktypes.ModuleName,
-				Config: appconfig.WrapAny(&bankmodulev1.Module{
-					BlockedModuleAccountsOverride: blockAccAddrs,
-				}),
+				// No BlockedModuleAccountsOverride: bank then blocks every account in
+				// moduleAccPerms, including modules added later.
+				Config: appconfig.WrapAny(&bankmodulev1.Module{}),
 			},
 			{
 				Name:   stakingtypes.ModuleName,
