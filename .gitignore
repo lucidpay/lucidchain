@@ -7,6 +7,10 @@ release/
 *.dot
 *.log
 *.ign
+pq.signed.json
+pq.unsigned.json
+pq.onchain.json
+pq.req.json
 tools/gen-vk/pk.bin
 tools/gen-vk/vk.bin
 keys-geo/pk.bin

@@ -163,7 +163,7 @@ lucidchaind tx sidechain upgrade-tier <sidechain-id> <tier> <additional-bond> \
   --from <operator> --chain-id <chain-id> --gas auto --gas-adjustment 1.5 --yes
 
 # example: 1,000,000 bond -> ATTESTED
-lucidchaind tx sidechain upgrade-tier hospitality-platform-01 attested 4000000stake \
+lucidchaind tx sidechain upgrade-tier hospitality-platform-01 attested 4000000xlcd \
   --from validator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --yes
 ```
 

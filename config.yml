@@ -1,14 +1,12 @@
 version: 1
 validation: sovereign
-default_denom: stake
+default_denom: xlcd
 accounts: 
 - name: alice
   coins:
-  - 20000token
   - 200000000uxlcd
 - name: bob
   coins:
-  - 10000token
   - 100000000uxlcd
 client:
   openapi:
@@ -16,7 +14,6 @@ client:
 faucet:
   name: bob
   coins:
-  - 5token
   - 100000uxlcd
 validators:
 - name: alice

@@ -249,7 +249,7 @@ Then register, filling in the signer keys
 ```bash
 
 lucidchaind tx sidechain register-sidechain \
-  hospitality-platform-01 "Hospitality Platform" notarized 1000000stake \
+  hospitality-platform-01 "Hospitality Platform" notarized 1000000xlcd \
   --signer-keys "$(lucidchaind keys show qr_sidechainkey1 --pubkey)" \
   --signer-keys "$(lucidchaind keys show qr_sidechainkey2 --pubkey)" \
   --signer-keys "$(lucidchaind keys show qr_sidechainkey3 --pubkey)" \
@@ -442,7 +442,7 @@ lucidchaind keys add qr_attestor-operator --key-type ml_dsa_65
 lucidchaind keys add qr_attestorkey1 --key-type ml_dsa_65
 lucidchaind keys add qr_attestorkey2 --key-type ml_dsa_65
 
-lucidchaind tx bank send qr_validator $(lucidchaind keys show qr_attestor-operator -a) 5000000stake \
+lucidchaind tx bank send qr_validator $(lucidchaind keys show qr_attestor-operator -a) 5000000xlcd \
   --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --yes
 
 lucidchaind keys show qr_attestor-operator --address
@@ -464,7 +464,7 @@ lucidchaind tx attestor register-attestor \
   --signer-keys "$(lucidchaind keys show qr_attestorkey1 --pubkey)" \
   --signature-threshold 1 --bond-amount 1000000 \
   --credential-uri https://example.org/attestor.json \
-  --from qr_attestor-operator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --from qr_attestor-operator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 
 #check
 lucidchaind q attestor attestor kyc-attestor-01
@@ -483,14 +483,14 @@ cat > ~/tmp_workarea_qr/json/activate-attestor.json <<'EOF'
     "id": "kyc-attestor-01"
   }],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000xlcd",
   "title": "Activate kyc-attestor-01",
   "summary": "Activate kyc-attestor-01"
 }
 EOF
 
 lucidchaind tx gov submit-proposal ~/tmp_workarea_qr/json/activate-attestor.json --from qr_validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 sleep 7
 lucidchaind q gov proposals -o json | jq '.proposals[-1] | {id, status}'
 PID=$(lucidchaind q gov proposals -o json | jq -r '.proposals[-1].id')
@@ -537,14 +537,14 @@ cat > ~/tmp_workarea_qr/json/schema.json <<'EOF'
     }
   }],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000xlcd",
   "title": "Create kyc-v1 schema",
   "summary": "Create kyc-v1 schema"
 }
 EOF
 lucidchaind tx gov submit-proposal ~/tmp_workarea_qr/json/schema.json --from qr_validator \
-    --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
-lucidchaind tx gov vote <proposal-id> yes --from qr_validator --chain-id my-testnet-1 --gas-prices 0stake --yes  # proposal ID should be 2 if this is your first proposal
+    --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
+lucidchaind tx gov vote <proposal-id> yes --from qr_validator --chain-id my-testnet-1 --gas-prices 0xlcd --yes  # proposal ID should be 2 if this is your first proposal
 
 
 ```
@@ -557,7 +557,7 @@ lucidchaind tx attestor register-attestor \
   --signer-keys "$(lucidchaind keys show qr_attestorkey2 --pubkey)" \
   --signature-threshold 1 --bond-amount 1000000 \
   --credential-uri https://example.org/acme.json \
-  --from qr_attestor-operator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --from qr_attestor-operator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 
 
 lucidchaind query attestor attestor acme   # status should be ATTESTOR_STATUS_PENDING
@@ -576,14 +576,14 @@ cat > ~/tmp_workarea_qr/json/approve-attestor.json <<'EOF'
     "authority": "cosmos10d07y265gmmuvt4z0w9aw880jnsr700j6zn9kn", "id": "acme"}
     ],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000xlcd",
   "title": "Approve Attestor",
   "summary": "Proposal to approve attestor"
 }
 EOF
 lucidchaind tx gov submit-proposal ~/tmp_workarea_qr/json/approve-attestor.json --from qr_validator \
-    --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
-lucidchaind tx gov vote <proposal-id> yes --from qr_validator --chain-id my-testnet-1 --gas-prices 0stake --yes  # proposal ID should be 3 here 
+    --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
+lucidchaind tx gov vote <proposal-id> yes --from qr_validator --chain-id my-testnet-1 --gas-prices 0xlcd --yes  # proposal ID should be 3 here 
 
 ```
 
@@ -665,8 +665,8 @@ Create a challenger
 lucidchaind keys add qr_challenger --key-type ml_dsa_65
 lucidchaind keys show qr_challenger -a      # copy the address
 #fund the wallet
-lucidchaind tx bank send qr_validator <challenger-address> 5000000stake \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+lucidchaind tx bank send qr_validator <challenger-address> 5000000xlcd \
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 
 #pull the attestation id for the next command
 lucidchaind query attestor checkpoint-attestations hospitality-platform-01 1 -o json | jq -r '.attestations[0].id'
@@ -676,7 +676,7 @@ lucidchaind tx attestor raise-dispute \
   <attestation id> \
   ipfs://test-evidence 100000 \
   --from qr_challenger --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 ```
 
 **resolve it**
@@ -708,7 +708,7 @@ cat > ~/tmp_workarea_qr/json/resolution-proposal.json <<'EOF'
     "rationale_uri": "ipfs://test-rationale"
   }],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000xlcd",
   "title": "Resolve dispute",
   "summary": "Resolve the test dispute"
 }
@@ -719,14 +719,14 @@ EOF
 ```bash
 
 lucidchaind tx gov submit-proposal ~/tmp_workarea_qr/json/resolution-proposal.json --from qr_validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 
 sleep 7   # long enough for inclusion in a block
 
 PID=$(lucidchaind q gov proposals -o json | jq -r '.proposals[-1].id')
 lucidchaind q gov proposal "$PID" -o json | jq '.proposal | {id, status, voting_end_time}'
 lucidchaind tx gov vote "$PID" yes --from qr_validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 
 
 #wait a minute or two then check the status of the proposal
@@ -751,21 +751,21 @@ cat > ~/tmp_workarea_qr/json/suspend-attestor-proposal.json <<'EOF'
     "reason": "dispute <dispute id>"
   }],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000xlcd",
   "title": "Suspend kyc-attestor-01",
   "summary": "Suspend kyc-attestor-01"
 }
 EOF
 
 lucidchaind tx gov submit-proposal ~/tmp_workarea_qr/json/suspend-attestor-proposal.json --from qr_validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 
 sleep 7   # long enough for inclusion in a block
 
 PID=$(lucidchaind q gov proposals -o json | jq -r '.proposals[-1].id')
 lucidchaind q gov proposal "$PID" -o json | jq '.proposal | {id, status, voting_end_time}'
 lucidchaind tx gov vote "$PID" yes --from qr_validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 
 #to check
 lucidchaind q attestor attestor kyc-attestor-01 | grep status
@@ -785,20 +785,20 @@ cat > ~/tmp_workarea_qr/json/reinstate-attestor-proposal.json <<'EOF'
     "id": "kyc-attestor-01"
   }],
   "metadata": "ipfs://test",
-  "deposit": "10000000stake",
+  "deposit": "10000000xlcd",
   "title": "Reinstate kyc-attestor-01",
   "summary": "Reinstate kyc-attestor-01"
 }
 EOF
 
 lucidchaind tx gov submit-proposal ~/tmp_workarea_qr/json/reinstate-attestor-proposal.json --from qr_validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 
 sleep 7   # long enough for inclusion in a block
 
 PID=$(lucidchaind q gov proposals -o json | jq -r '.proposals[-1].id')
 lucidchaind tx gov vote "$PID" yes --from qr_validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0stake --yes
+  --gas auto --gas-adjustment 1.5 --gas-prices 0xlcd --yes
 
 #to check (after the voting period)
 lucidchaind q attestor attestor kyc-attestor-01 | grep status
@@ -821,7 +821,7 @@ cat > ~/tmp_workarea_qr/json/suspension-proposal.json <<'EOF'
     }
   ],
   "metadata": "",
-  "deposit": "10000000stake",
+  "deposit": "10000000xlcd",
   "title": "Suspend hospitality-platform-01",
   "summary": "Temporarily halt checkpoint submission for this sidechain."
 }
@@ -855,7 +855,7 @@ cat > ~/tmp_workarea_qr/json/slash-proposal.json <<'EOF'
     }
   ],
   "metadata": "",
-  "deposit": "10000000stake",
+  "deposit": "10000000xlcd",
   "title": "Slash hospitality-platform-01",
   "summary": "Burn 10% of the bond for signing conflicting checkpoints."
 }
