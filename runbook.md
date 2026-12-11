@@ -9,8 +9,8 @@ If you have already run the node in mixed mode, you will need to reset all inclu
 
 - **Account keys:** every payer, proposer, payee and attestor signer is `ML_DSA_65` (`/cosmos.crypto.mldsa65.PubKey`).
 - **Consensus keys:** validators use ML-DSA-65 too (`init --consensus-key-algo ml_dsa_65`, genesis `pub_key_types = ["ml_dsa_65"]`).
-- **Proofs:** no verifiers registered (`app_state.proofs.verifiers` empty); no BN254 Groth16/PLONK.
-- **Policy:** no classical key may exist in any keyring, genesis account or on-chain account. If the audit in section 2 finds one, stop and treat it as a defect.
+- **Proofs:** plonky3-babybear-v1 added to genesis befor init.
+- **Policy:** no classical key may exist in any keyring, genesis account or on-chain account. If the audit finds one, stop and treat it as a defect.
 - **Not covered:** node-to-node transport and anything outside signatures and keys.
 
 ## 0. Node home and variables
@@ -50,8 +50,6 @@ Start by building your work area in your home directory after getting the source
 ```bash
 mkdir tmp_workarea
 cd tmp_workarea
-mkdir keys-geo-groth16-bn254
-mkdir keys-geo-plonk-bn254
 mkdir json
 mkdir out
 cd
@@ -178,7 +176,7 @@ lucidchaind start
 
 ### use a governance proposal for registering the verifier :
 
-Open anew terminal
+**Open a new terminal and setup the env**
 
 
 ```bash
@@ -190,16 +188,21 @@ export DENOM=uxlcd        # (check) see the note below
 # ML-DSA verification uses about 1,000,000 gas, so use these for fixed-gas txs.
 export GAS_PQ=1500000
 export FEES_PQ=15000${DENOM}   # must be >= gas x min-gas-price; the guide's node uses min 0
-cd ~/go/src/github.com/lucidpay/lucidchain
-export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
-./tools/gen-vk/bind-av-zone-root.sh proposal ~/tmp_workarea/json/bind-av-zone.json
-lucidchaind tx gov submit-proposal ~/tmp_workarea/json/bind-av-zone.json --from validator \
-  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
-sleep 7
-PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
-lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 \
-  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
-cd
+
+# Verifier registration through governance. Currently we intentionaly register the verifier through genesis
+# Tier 3 to be activated at a later stage to reduce minimum hardware requirements / running costs at the early stages
+# since ZKP is hardware compute intensive and runs inside WASM VM.
+
+#cd ~/go/src/github.com/lucidpay/lucidchain
+#export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
+#./tools/gen-vk/bind-av-zone-root.sh proposal ~/tmp_workarea/json/bind-av-zone.json
+#lucidchaind tx gov submit-proposal ~/tmp_workarea/json/bind-av-zone.json --from validator \
+#  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
+#sleep 7
+#PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
+#lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 \
+#  --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
+#cd
 ```
 
 
@@ -951,7 +954,7 @@ echo "exit=$?"
 unset K1 K2
 ```
 
-Dry run
+Do the rotation
 
 ```bash
 F=~/tmp_workarea/json/rotation-flags.txt
@@ -1173,7 +1176,7 @@ lucidchaind q bank balances "$(lucidchaind keys show payer -a)"
 ```
 
 
-Execute 2 transactions
+Execute a transaction
 
 *Unordered txs: tx sign run online stamps the account's current sequence, which the chain rejects (ADR 070). Sign with --offline --account-number <n> --sequence 0 instead, and don't pass --unordered to tx sign; the unsigned file already carries it.*
 
@@ -1191,7 +1194,7 @@ Test negative cases
 # execute the negative script
 export X402_FACILITATOR_TOKEN=devtoken
 chmod +x ./tools/x402/x402-negative-pq.sh
-DENOM=uxlcd ./tools/x402/x402-negativepq.sh
+DENOM=uxlcd ./tools/x402/x402-negative-pq.sh
 ```
 
 
