@@ -109,7 +109,7 @@ unset G
 
 ### Add the verifier
 
-Add BabyBear
+Add plonky3-babybear-v1
 
 ```bash
 cd ~/go/src/github.com/lucidpay/lucidchain
