@@ -232,6 +232,9 @@ func readCanonical(obj interface {
 
 // readExact reads a gnark object from bz and requires that all bytes are used.
 func readExact(r io.ReaderFrom, bz []byte) error {
+	if err := checkFrame(r, bz); err != nil {
+		return err
+	}
 	n, err := r.ReadFrom(bytes.NewReader(bz))
 	if err != nil {
 		return err
