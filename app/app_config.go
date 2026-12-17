@@ -59,6 +59,8 @@ import (
 	checkpointmoduletypes "github.com/lucidpay/lucidchain/x/checkpoint/types"
 	_ "github.com/lucidpay/lucidchain/x/proofs/module"
 	proofsmoduletypes "github.com/lucidpay/lucidchain/x/proofs/types"
+	_ "github.com/lucidpay/lucidchain/x/shield/module"
+	shieldmoduletypes "github.com/lucidpay/lucidchain/x/shield/types"
 	_ "github.com/lucidpay/lucidchain/x/sidechain/module"
 	sidechainmoduletypes "github.com/lucidpay/lucidchain/x/sidechain/types"
 )
@@ -80,7 +82,7 @@ var (
 		{Account: checkpointmoduletypes.ModuleName},
 		{Account: proofsmoduletypes.ModuleName},
 		{Account: sidechainmoduletypes.ModuleName, Permissions: []string{authtypes.Burner}},
-	}
+		{Account: shieldmoduletypes.ModuleName, Permissions: []string{authtypes.Minter, authtypes.Burner, authtypes.Staking}}}
 
 	// application configuration (used by depinject)
 	appConfig = appconfig.Compose(&appv1alpha1.Config{
@@ -109,14 +111,14 @@ var (
 						// ibc modules
 						ibcexported.ModuleName,
 						// chain modules
-						attestormoduletypes.ModuleName, checkpointmoduletypes.ModuleName, proofsmoduletypes.ModuleName, sidechainmoduletypes.ModuleName},
+						attestormoduletypes.ModuleName, checkpointmoduletypes.ModuleName, proofsmoduletypes.ModuleName, sidechainmoduletypes.ModuleName, shieldmoduletypes.ModuleName},
 					EndBlockers: []string{
 						banktypes.ModuleName,
 						govtypes.ModuleName,
 						stakingtypes.ModuleName,
 						feegrant.ModuleName,
 						// chain modules
-						attestormoduletypes.ModuleName, checkpointmoduletypes.ModuleName, proofsmoduletypes.ModuleName, sidechainmoduletypes.ModuleName},
+						attestormoduletypes.ModuleName, checkpointmoduletypes.ModuleName, proofsmoduletypes.ModuleName, sidechainmoduletypes.ModuleName, shieldmoduletypes.ModuleName},
 					// The following is mostly only needed when ModuleName != StoreKey name.
 					OverrideStoreKeys: []*runtimev1alpha1.StoreKeyConfig{
 						{
@@ -152,7 +154,7 @@ var (
 						checkpointmoduletypes.ModuleName,
 						attestormoduletypes.ModuleName,
 						proofsmoduletypes.ModuleName,
-					},
+						shieldmoduletypes.ModuleName},
 				}),
 			},
 			{
@@ -240,6 +242,9 @@ var (
 			}, {
 				Name:   sidechainmoduletypes.ModuleName,
 				Config: appconfig.WrapAny(&sidechainmoduletypes.Module{}),
+			}, {
+				Name:   shieldmoduletypes.ModuleName,
+				Config: appconfig.WrapAny(&shieldmoduletypes.Module{}),
 			}},
 	})
 )

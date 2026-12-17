@@ -1133,7 +1133,7 @@ You should see
 No proposals or voting is needed for this. There is a cooling-off period of 14 days, and the bond returns to the sidechain owner.
 
 ```bash
-lucidchaind tx sidechain exit hospitality-platform-01 --from validator --chain-id my-testnet-1 --yes
+lucidchaind tx sidechain exit hospitality-platform-01 --from validator --chain-id my-testnet-1 --gas 600000 --yes
 sleep 7
 lucidchaind query sidechain sidechain hospitality-platform-01
 ```

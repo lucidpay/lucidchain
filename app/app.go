@@ -51,6 +51,7 @@ import (
 	proofsmodulekeeper "github.com/lucidpay/lucidchain/x/proofs/keeper"
 	proofstypes "github.com/lucidpay/lucidchain/x/proofs/types"
 	proofsverifiers "github.com/lucidpay/lucidchain/x/proofs/verifiers"
+	shieldmodulekeeper "github.com/lucidpay/lucidchain/x/shield/keeper"
 	sidechainmodulekeeper "github.com/lucidpay/lucidchain/x/sidechain/keeper"
 )
 
@@ -107,6 +108,7 @@ type App struct {
 	CheckpointKeeper checkpointmodulekeeper.Keeper
 	ProofsKeeper     proofsmodulekeeper.Keeper
 	SidechainKeeper  sidechainmodulekeeper.Keeper
+	ShieldKeeper     shieldmodulekeeper.Keeper
 }
 
 func init() {
@@ -226,6 +228,7 @@ func New(
 		&app.CheckpointKeeper,
 		&app.ProofsKeeper,
 		&app.SidechainKeeper,
+		&app.ShieldKeeper,
 	); err != nil {
 		panic(err)
 	}
