@@ -17,6 +17,8 @@ import (
 //go:embed wasm/embed/pq_verifier.wasm
 var pqVerifierWasm []byte
 
+var ErrGuestTrap = errors.New("guest trapped on a well-framed request")
+
 // The guest imports exactly four wasi_snapshot_preview1 functions, which the
 // host answers with capability-free stubs (see pq_wasm_shims.go), and exports
 // exactly memory, alloc and verify_frame. It has no _start or _initialize, and
@@ -205,7 +207,10 @@ func callGuest(ctx context.Context, mod api.Module, req PQRequest) (Status, erro
 
 	out, err := mod.ExportedFunction("verify_frame").Call(ctx, uint64(ptr), uint64(total))
 	if err != nil {
-		return 0, fmt.Errorf("guest verify: %w", err)
+		if ctx.Err() != nil { // wazero reports a deadline as an ExitError, so check ctx first
+			return 0, fmt.Errorf("guest verify: %w", err) // timeout: host fault
+		}
+		return 0, fmt.Errorf("%w: %v", ErrGuestTrap, err)
 	}
 	if out[0] > uint64(StatusMalformed) {
 		return 0, fmt.Errorf("guest refused the request (status %d)", out[0])

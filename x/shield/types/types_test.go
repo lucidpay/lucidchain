@@ -18,6 +18,8 @@ func dig(seed uint32) []byte {
 	return types.DigestToBytes(d)
 }
 
+func ct(fill byte) []byte { return bytes.Repeat([]byte{fill}, types.CiphertextBytes) }
+
 func validMsg() *types.MsgShieldedTransfer {
 	return &types.MsgShieldedTransfer{
 		Submitter:   "cosmos1submitter",
@@ -27,7 +29,7 @@ func validMsg() *types.MsgShieldedTransfer {
 		CmOut:       [][]byte{dig(4), dig(5)},
 		VPubIn:      100,
 		Fee:         3,
-		Ciphertexts: [][]byte{{1}, {2}},
+		Ciphertexts: [][]byte{ct(1), ct(2)},
 		Proof:       []byte{1, 2, 3},
 	}
 }
@@ -50,19 +52,21 @@ func TestValidateBasic(t *testing.T) {
 	require.NoError(t, validMsg().ValidateBasic())
 
 	cases := map[string]func(m *types.MsgShieldedTransfer){
-		"no submitter":       func(m *types.MsgShieldedTransfer) { m.Submitter = "" },
-		"bad denom":          func(m *types.MsgShieldedTransfer) { m.Denom = "!" },
-		"recipient w/o out":  func(m *types.MsgShieldedTransfer) { m.Recipient = "cosmos1x" },
-		"out w/o recipient":  func(m *types.MsgShieldedTransfer) { m.VPubIn, m.VPubOut = 0, 5 },
-		"both flows":         func(m *types.MsgShieldedTransfer) { m.VPubOut, m.Recipient = 5, "cosmos1x" },
-		"dup nullifier":      func(m *types.MsgShieldedTransfer) { m.Nullifiers[1] = m.Nullifiers[0] },
-		"dup commitment":     func(m *types.MsgShieldedTransfer) { m.CmOut[1] = m.CmOut[0] },
-		"one nullifier":      func(m *types.MsgShieldedTransfer) { m.Nullifiers = m.Nullifiers[:1] },
-		"one ciphertext":     func(m *types.MsgShieldedTransfer) { m.Ciphertexts = m.Ciphertexts[:1] },
-		"short anchor":       func(m *types.MsgShieldedTransfer) { m.Anchor = m.Anchor[:31] },
-		"big ciphertext":     func(m *types.MsgShieldedTransfer) { m.Ciphertexts[0] = make([]byte, types.MaxCiphertextBytes+1) },
-		"empty proof":        func(m *types.MsgShieldedTransfer) { m.Proof = nil },
-		"oversize proof":     func(m *types.MsgShieldedTransfer) { m.Proof = make([]byte, types.MaxProofBytes+1) },
+		"no submitter":      func(m *types.MsgShieldedTransfer) { m.Submitter = "" },
+		"bad denom":         func(m *types.MsgShieldedTransfer) { m.Denom = "!" },
+		"recipient w/o out": func(m *types.MsgShieldedTransfer) { m.Recipient = "cosmos1x" },
+		"out w/o recipient": func(m *types.MsgShieldedTransfer) { m.VPubIn, m.VPubOut = 0, 5 },
+		"both flows":        func(m *types.MsgShieldedTransfer) { m.VPubOut, m.Recipient = 5, "cosmos1x" },
+		"dup nullifier":     func(m *types.MsgShieldedTransfer) { m.Nullifiers[1] = m.Nullifiers[0] },
+		"dup commitment":    func(m *types.MsgShieldedTransfer) { m.CmOut[1] = m.CmOut[0] },
+		"one nullifier":     func(m *types.MsgShieldedTransfer) { m.Nullifiers = m.Nullifiers[:1] },
+		"one ciphertext":    func(m *types.MsgShieldedTransfer) { m.Ciphertexts = m.Ciphertexts[:1] },
+		"short anchor":      func(m *types.MsgShieldedTransfer) { m.Anchor = m.Anchor[:31] },
+		"big ciphertext":    func(m *types.MsgShieldedTransfer) { m.Ciphertexts[0] = make([]byte, types.CiphertextBytes+1) },
+		"short ciphertext":  func(m *types.MsgShieldedTransfer) { m.Ciphertexts[1] = make([]byte, types.CiphertextBytes-1) },
+		"empty ciphertext":  func(m *types.MsgShieldedTransfer) { m.Ciphertexts[0] = nil },
+		"empty proof":       func(m *types.MsgShieldedTransfer) { m.Proof = nil },
+		"oversize proof":    func(m *types.MsgShieldedTransfer) { m.Proof = make([]byte, types.MaxProofBytes+1) },
 	}
 	for name, mut := range cases {
 		m := validMsg()

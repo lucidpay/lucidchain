@@ -127,9 +127,11 @@ func (e *env) shieldMsg(anchor []byte, seed uint32) *types.MsgShieldedTransfer {
 	return &types.MsgShieldedTransfer{
 		Submitter: e.subStr, Denom: denom, Anchor: anchor,
 		Nullifiers: [][]byte{dig(seed), dig(seed + 1)}, CmOut: [][]byte{dig(seed + 2), dig(seed + 3)},
-		VPubIn: 100, Fee: 3, Ciphertexts: [][]byte{{7}, {8}}, Proof: []byte{1, 2, 3},
+		VPubIn: 100, Fee: 3, Ciphertexts: [][]byte{ct(7), ct(8)}, Proof: []byte{1, 2, 3},
 	}
 }
+
+func ct(fill byte) []byte { return bytes.Repeat([]byte{fill}, types.CiphertextBytes) }
 
 func emptyRoot() []byte { return types.DigestToBytes(zk.EmptyRoot()) }
 

@@ -107,6 +107,9 @@ func (v *ShieldPQ) Verify(values []uint32, proof []byte) error {
 	}
 	resp, err := v.transport.Verify(PQRequest{VKID: v.vkID, PublicInputs: zk.EncodePublicInputs(values), Proof: proof})
 	if err != nil {
+		if errors.Is(err, ErrGuestTrap) {
+			return fmt.Errorf("%w: %v", ErrShieldMalformed, err)
+		}
 		return fmt.Errorf("%w: %v", types.ErrVerifierFault, err)
 	}
 	switch resp.Status {

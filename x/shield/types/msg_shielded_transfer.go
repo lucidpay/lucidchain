@@ -4,14 +4,15 @@ import (
 	errorsmod "cosmossdk.io/errors"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
+	"github.com/lucidpay/lucidchain/x/shield/note"
 	"github.com/lucidpay/lucidchain/x/shield/zk"
 )
 
 const (
-	// MaxCiphertextBytes bounds one note payload. PLACEHOLDER: size it to your wallet's payload.
-	MaxCiphertextBytes = 1024
 	// MaxProofBytes must equal verifiers.PQWireMaxProofBytes (the guest's cap).
 	MaxProofBytes = 512 * 1024
+	// 1360
+	CiphertextBytes = note.CiphertextBytes
 )
 
 // ValidateBasic is stateless: it enforces shapes, canonical encodings and every rule of
@@ -42,11 +43,13 @@ func (m *MsgShieldedTransfer) Statement(asset uint32, binding [32]byte) (*zk.Sta
 		return bad("need %d nullifiers, %d output commitments and %d ciphertexts, got %d, %d, %d",
 			zk.NIn, zk.NOut, zk.NOut, len(m.Nullifiers), len(m.CmOut), len(m.Ciphertexts))
 	}
+
 	for i, c := range m.Ciphertexts {
-		if len(c) > MaxCiphertextBytes {
-			return bad("ciphertext %d is %d bytes, max %d", i, len(c), MaxCiphertextBytes)
+		if len(c) != CiphertextBytes {
+			return bad("ciphertext %d is %d bytes, must be exactly %d", i, len(c), CiphertextBytes)
 		}
 	}
+
 	if len(m.Proof) == 0 || len(m.Proof) > MaxProofBytes {
 		return bad("proof is %d bytes, must be in [1, %d]", len(m.Proof), MaxProofBytes)
 	}
