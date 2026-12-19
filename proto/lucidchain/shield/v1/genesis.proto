@@ -2,15 +2,46 @@ syntax = "proto3";
 package lucidchain.shield.v1;
 
 import "amino/amino.proto";
+import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "lucidchain/shield/v1/params.proto";
+import "lucidchain/shield/v1/tree.proto";
 
 option go_package = "github.com/lucidpay/lucidchain/x/shield/types";
 
+// Anchor is one accepted tree root. seq increases by one per recorded root.
+message Anchor {
+  uint64 seq  = 1;
+  bytes  root = 2;
+}
+
+// PoolEntry is the shielded supply of one denom. It must equal the module account's balance.
+message PoolEntry {
+  string denom  = 1;
+  string amount = 2 [
+    (cosmos_proto.scalar)  = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable)   = false
+  ];
+}
+
 // GenesisState defines the shield module's genesis state.
 message GenesisState {
-  // params defines all the parameters of the module.
   Params params = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  TreeState tree = 2 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  repeated Anchor anchors = 3 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // nullifiers are 32-byte digests.
+  repeated bytes nullifiers = 4;
+  repeated PoolEntry pool = 5 [
     (gogoproto.nullable) = false,
     (amino.dont_omitempty) = true
   ];

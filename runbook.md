@@ -89,11 +89,17 @@ lucidchaind genesis gentx validator 1000000uxlcd --chain-id my-testnet-1
 lucidchaind genesis collect-gentxs
 ```
 
-## Auto activate a sidechain
+### Auto activate a sidechain
 
 ```bash
 G=~/.lucidchain/config/genesis.json
 jq '.app_state.sidechain.params.auto_activate = true' "$G" > /tmp/g.json && mv /tmp/g.json "$G"
+```
+
+### Add shield asset
+```bash
+G=~/.lucidchain/config/genesis.json
+jq '.app_state.shield.params.assets = [{"denom": "uxlcd", "asset_id": 1}]' "$G" > /tmp/g.json && mv /tmp/g.json "$G"
 ```
 
 ### Set missed checkpoints policy

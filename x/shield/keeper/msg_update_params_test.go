@@ -39,7 +39,7 @@ func TestMsgUpdateParams(t *testing.T) {
 			name: "send enabled param",
 			input: &types.MsgUpdateParams{
 				Authority: authorityStr,
-				Params:    types.Params{},
+				Params:    types.DefaultParams(),
 			},
 			expErr: false,
 		},
@@ -50,6 +50,12 @@ func TestMsgUpdateParams(t *testing.T) {
 				Params:    params,
 			},
 			expErr: false,
+		},
+		{
+			name:      "invalid params",
+			input:     &types.MsgUpdateParams{Authority: authorityStr, Params: types.Params{}},
+			expErr:    true,
+			expErrMsg: "anchor_window",
 		},
 	}
 

@@ -16,6 +16,10 @@ service Msg {
   // UpdateParams defines a (governance) operation for updating the module
   // parameters. The authority defaults to the x/gov module account.
   rpc UpdateParams(MsgUpdateParams) returns (MsgUpdateParamsResponse);
+
+  // ShieldedTransfer is the one transaction type: shield, private transfer and unshield are the
+  // same circuit with different public values.
+  rpc ShieldedTransfer(MsgShieldedTransfer) returns (MsgShieldedTransferResponse);
 }
 
 // MsgUpdateParams is the Msg/UpdateParams request type.
@@ -28,7 +32,7 @@ message MsgUpdateParams {
 
   // params defines the module parameters to update.
   //
-  // NOTE: All parameters must be supplied.
+  // NOTE: All parameters must be supplied. Existing assets may not be removed or renumbered.
   Params params = 2 [
     (gogoproto.nullable) = false,
     (amino.dont_omitempty) = true
@@ -38,3 +42,34 @@ message MsgUpdateParams {
 // MsgUpdateParamsResponse defines the response structure for executing a
 // MsgUpdateParams message.
 message MsgUpdateParamsResponse {}
+
+// MsgShieldedTransfer carries the typed public statement. The raw 69-value array is never
+// accepted from a message: the chain derives the binding limbs and the asset id itself.
+// Every digest is 32 bytes (8 canonical BabyBear elements, u32 little-endian).
+message MsgShieldedTransfer {
+  option (cosmos.msg.v1.signer) = "submitter";
+  option (amino.name) = "lucidchain/x/shield/MsgShieldedTransfer";
+
+  // submitter signs, pays v_pub_in and receives the fee. It is part of the proof binding.
+  string submitter = 1 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+  // denom must be registered in params; its asset id becomes the statement's `asset`.
+  string denom = 2;
+  // recipient receives v_pub_out. Must be empty exactly when v_pub_out is zero.
+  string recipient = 3 [(cosmos_proto.scalar) = "cosmos.AddressString"];
+
+  bytes          anchor     = 4;
+  repeated bytes nullifiers = 5; // exactly N_IN = 2
+  repeated bytes cm_out     = 6; // exactly N_OUT = 2
+  uint64         v_pub_in   = 7;
+  uint64         v_pub_out  = 8;
+  uint64         fee        = 9;
+  // ciphertexts are the note payloads, in output order (exactly N_OUT). Emitted in events, not
+  // stored, and bound into the proof.
+  repeated bytes ciphertexts = 10;
+  bytes          proof       = 11;
+}
+
+message MsgShieldedTransferResponse {
+  uint64 first_leaf_index = 1; // index of cm_out[0]; cm_out[1] is the next leaf
+  bytes  root             = 2; // tree root after both appends
+}

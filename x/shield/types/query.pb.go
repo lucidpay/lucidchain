@@ -5,8 +5,9 @@ package types
 
 import (
 	context "context"
+	cosmossdk_io_math "cosmossdk.io/math"
 	fmt "fmt"
-	_ "github.com/cosmos/cosmos-sdk/types/query"
+	_ "github.com/cosmos/cosmos-proto"
 	_ "github.com/cosmos/cosmos-sdk/types/tx/amino"
 	_ "github.com/cosmos/gogoproto/gogoproto"
 	grpc1 "github.com/cosmos/gogoproto/grpc"
@@ -114,36 +115,402 @@ func (m *QueryParamsResponse) GetParams() Params {
 	return Params{}
 }
 
+type QueryTreeStateRequest struct {
+}
+
+func (m *QueryTreeStateRequest) Reset()         { *m = QueryTreeStateRequest{} }
+func (m *QueryTreeStateRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryTreeStateRequest) ProtoMessage()    {}
+func (*QueryTreeStateRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_80b5e5772a9e5088, []int{2}
+}
+func (m *QueryTreeStateRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryTreeStateRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryTreeStateRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryTreeStateRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryTreeStateRequest.Merge(m, src)
+}
+func (m *QueryTreeStateRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryTreeStateRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryTreeStateRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryTreeStateRequest proto.InternalMessageInfo
+
+type QueryTreeStateResponse struct {
+	Tree TreeState `protobuf:"bytes,1,opt,name=tree,proto3" json:"tree"`
+}
+
+func (m *QueryTreeStateResponse) Reset()         { *m = QueryTreeStateResponse{} }
+func (m *QueryTreeStateResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryTreeStateResponse) ProtoMessage()    {}
+func (*QueryTreeStateResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_80b5e5772a9e5088, []int{3}
+}
+func (m *QueryTreeStateResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryTreeStateResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryTreeStateResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryTreeStateResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryTreeStateResponse.Merge(m, src)
+}
+func (m *QueryTreeStateResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryTreeStateResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryTreeStateResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryTreeStateResponse proto.InternalMessageInfo
+
+func (m *QueryTreeStateResponse) GetTree() TreeState {
+	if m != nil {
+		return m.Tree
+	}
+	return TreeState{}
+}
+
+type QueryNullifierRequest struct {
+	Nullifier []byte `protobuf:"bytes,1,opt,name=nullifier,proto3" json:"nullifier,omitempty"`
+}
+
+func (m *QueryNullifierRequest) Reset()         { *m = QueryNullifierRequest{} }
+func (m *QueryNullifierRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryNullifierRequest) ProtoMessage()    {}
+func (*QueryNullifierRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_80b5e5772a9e5088, []int{4}
+}
+func (m *QueryNullifierRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryNullifierRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryNullifierRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryNullifierRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryNullifierRequest.Merge(m, src)
+}
+func (m *QueryNullifierRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryNullifierRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryNullifierRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryNullifierRequest proto.InternalMessageInfo
+
+func (m *QueryNullifierRequest) GetNullifier() []byte {
+	if m != nil {
+		return m.Nullifier
+	}
+	return nil
+}
+
+type QueryNullifierResponse struct {
+	Spent bool `protobuf:"varint,1,opt,name=spent,proto3" json:"spent,omitempty"`
+}
+
+func (m *QueryNullifierResponse) Reset()         { *m = QueryNullifierResponse{} }
+func (m *QueryNullifierResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryNullifierResponse) ProtoMessage()    {}
+func (*QueryNullifierResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_80b5e5772a9e5088, []int{5}
+}
+func (m *QueryNullifierResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryNullifierResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryNullifierResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryNullifierResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryNullifierResponse.Merge(m, src)
+}
+func (m *QueryNullifierResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryNullifierResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryNullifierResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryNullifierResponse proto.InternalMessageInfo
+
+func (m *QueryNullifierResponse) GetSpent() bool {
+	if m != nil {
+		return m.Spent
+	}
+	return false
+}
+
+type QueryAnchorRequest struct {
+	Root []byte `protobuf:"bytes,1,opt,name=root,proto3" json:"root,omitempty"`
+}
+
+func (m *QueryAnchorRequest) Reset()         { *m = QueryAnchorRequest{} }
+func (m *QueryAnchorRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryAnchorRequest) ProtoMessage()    {}
+func (*QueryAnchorRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_80b5e5772a9e5088, []int{6}
+}
+func (m *QueryAnchorRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryAnchorRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryAnchorRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryAnchorRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryAnchorRequest.Merge(m, src)
+}
+func (m *QueryAnchorRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryAnchorRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryAnchorRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryAnchorRequest proto.InternalMessageInfo
+
+func (m *QueryAnchorRequest) GetRoot() []byte {
+	if m != nil {
+		return m.Root
+	}
+	return nil
+}
+
+type QueryAnchorResponse struct {
+	Valid bool `protobuf:"varint,1,opt,name=valid,proto3" json:"valid,omitempty"`
+}
+
+func (m *QueryAnchorResponse) Reset()         { *m = QueryAnchorResponse{} }
+func (m *QueryAnchorResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryAnchorResponse) ProtoMessage()    {}
+func (*QueryAnchorResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_80b5e5772a9e5088, []int{7}
+}
+func (m *QueryAnchorResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryAnchorResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryAnchorResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryAnchorResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryAnchorResponse.Merge(m, src)
+}
+func (m *QueryAnchorResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryAnchorResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryAnchorResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryAnchorResponse proto.InternalMessageInfo
+
+func (m *QueryAnchorResponse) GetValid() bool {
+	if m != nil {
+		return m.Valid
+	}
+	return false
+}
+
+type QueryPoolRequest struct {
+	Denom string `protobuf:"bytes,1,opt,name=denom,proto3" json:"denom,omitempty"`
+}
+
+func (m *QueryPoolRequest) Reset()         { *m = QueryPoolRequest{} }
+func (m *QueryPoolRequest) String() string { return proto.CompactTextString(m) }
+func (*QueryPoolRequest) ProtoMessage()    {}
+func (*QueryPoolRequest) Descriptor() ([]byte, []int) {
+	return fileDescriptor_80b5e5772a9e5088, []int{8}
+}
+func (m *QueryPoolRequest) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryPoolRequest) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryPoolRequest.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryPoolRequest) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryPoolRequest.Merge(m, src)
+}
+func (m *QueryPoolRequest) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryPoolRequest) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryPoolRequest.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryPoolRequest proto.InternalMessageInfo
+
+func (m *QueryPoolRequest) GetDenom() string {
+	if m != nil {
+		return m.Denom
+	}
+	return ""
+}
+
+type QueryPoolResponse struct {
+	Pool   cosmossdk_io_math.Int `protobuf:"bytes,1,opt,name=pool,proto3,customtype=cosmossdk.io/math.Int" json:"pool"`
+	Escrow cosmossdk_io_math.Int `protobuf:"bytes,2,opt,name=escrow,proto3,customtype=cosmossdk.io/math.Int" json:"escrow"`
+}
+
+func (m *QueryPoolResponse) Reset()         { *m = QueryPoolResponse{} }
+func (m *QueryPoolResponse) String() string { return proto.CompactTextString(m) }
+func (*QueryPoolResponse) ProtoMessage()    {}
+func (*QueryPoolResponse) Descriptor() ([]byte, []int) {
+	return fileDescriptor_80b5e5772a9e5088, []int{9}
+}
+func (m *QueryPoolResponse) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *QueryPoolResponse) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_QueryPoolResponse.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *QueryPoolResponse) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_QueryPoolResponse.Merge(m, src)
+}
+func (m *QueryPoolResponse) XXX_Size() int {
+	return m.Size()
+}
+func (m *QueryPoolResponse) XXX_DiscardUnknown() {
+	xxx_messageInfo_QueryPoolResponse.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_QueryPoolResponse proto.InternalMessageInfo
+
 func init() {
 	proto.RegisterType((*QueryParamsRequest)(nil), "lucidchain.shield.v1.QueryParamsRequest")
 	proto.RegisterType((*QueryParamsResponse)(nil), "lucidchain.shield.v1.QueryParamsResponse")
+	proto.RegisterType((*QueryTreeStateRequest)(nil), "lucidchain.shield.v1.QueryTreeStateRequest")
+	proto.RegisterType((*QueryTreeStateResponse)(nil), "lucidchain.shield.v1.QueryTreeStateResponse")
+	proto.RegisterType((*QueryNullifierRequest)(nil), "lucidchain.shield.v1.QueryNullifierRequest")
+	proto.RegisterType((*QueryNullifierResponse)(nil), "lucidchain.shield.v1.QueryNullifierResponse")
+	proto.RegisterType((*QueryAnchorRequest)(nil), "lucidchain.shield.v1.QueryAnchorRequest")
+	proto.RegisterType((*QueryAnchorResponse)(nil), "lucidchain.shield.v1.QueryAnchorResponse")
+	proto.RegisterType((*QueryPoolRequest)(nil), "lucidchain.shield.v1.QueryPoolRequest")
+	proto.RegisterType((*QueryPoolResponse)(nil), "lucidchain.shield.v1.QueryPoolResponse")
 }
 
 func init() { proto.RegisterFile("lucidchain/shield/v1/query.proto", fileDescriptor_80b5e5772a9e5088) }
 
 var fileDescriptor_80b5e5772a9e5088 = []byte{
-	// 324 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x8c, 0x90, 0x31, 0x4b, 0x03, 0x31,
-	0x18, 0x86, 0x2f, 0x82, 0x05, 0xcf, 0xc9, 0xb3, 0x83, 0x94, 0x72, 0xd6, 0x82, 0x58, 0x0b, 0xbd,
-	0x8f, 0xab, 0x3f, 0x40, 0xe8, 0xe2, 0xaa, 0x1d, 0x1c, 0xdc, 0x72, 0xd7, 0x90, 0x06, 0x7a, 0xf9,
-	0xd2, 0x26, 0x57, 0xec, 0xea, 0xec, 0x20, 0x08, 0xfe, 0x06, 0x47, 0x7f, 0x46, 0xc7, 0x82, 0x8b,
-	0x93, 0x48, 0x2b, 0xf8, 0x37, 0xa4, 0xc9, 0x89, 0x88, 0x87, 0xb8, 0x84, 0x8f, 0x37, 0xcf, 0xfb,
-	0xe6, 0xcd, 0xe7, 0x37, 0x46, 0x79, 0x2a, 0x06, 0xe9, 0x90, 0x0a, 0x09, 0x7a, 0x28, 0xd8, 0x68,
-	0x00, 0xd3, 0x18, 0xc6, 0x39, 0x9b, 0xcc, 0x22, 0x35, 0x41, 0x83, 0x41, 0xf5, 0x9b, 0x88, 0x1c,
-	0x11, 0x4d, 0xe3, 0xda, 0x0e, 0xcd, 0x84, 0x44, 0xb0, 0xa7, 0x03, 0x6b, 0xed, 0x14, 0x75, 0x86,
-	0x1a, 0x12, 0xaa, 0x99, 0x4b, 0x80, 0x69, 0x9c, 0x30, 0x43, 0x63, 0x50, 0x94, 0x0b, 0x49, 0x8d,
-	0x40, 0x59, 0xb0, 0x55, 0x8e, 0x1c, 0xed, 0x08, 0xeb, 0xa9, 0x50, 0xeb, 0x1c, 0x91, 0x8f, 0x18,
-	0x50, 0x25, 0x80, 0x4a, 0x89, 0xc6, 0x5a, 0x74, 0x71, 0x7b, 0x50, 0x5a, 0x55, 0xd1, 0x09, 0xcd,
-	0x0a, 0xa4, 0x59, 0xf5, 0x83, 0x8b, 0xf5, 0xc3, 0xe7, 0x56, 0xec, 0xb3, 0x71, 0xce, 0xb4, 0x69,
-	0x5e, 0xfa, 0xbb, 0x3f, 0x54, 0xad, 0x50, 0x6a, 0x16, 0x9c, 0xfa, 0x15, 0x67, 0xde, 0x23, 0x0d,
-	0xd2, 0xda, 0xee, 0xd6, 0xa3, 0xb2, 0x9f, 0x46, 0xce, 0xd5, 0xdb, 0x9a, 0xbf, 0xee, 0x7b, 0x8f,
-	0x1f, 0x4f, 0x6d, 0xd2, 0x2f, 0x6c, 0xdd, 0x07, 0xe2, 0x6f, 0xda, 0xe0, 0xe0, 0x96, 0xf8, 0x15,
-	0xc7, 0x05, 0xad, 0xf2, 0x94, 0xdf, 0xb5, 0x6a, 0xc7, 0xff, 0x20, 0x5d, 0xd5, 0x66, 0xe7, 0xe6,
-	0xf9, 0xfd, 0x7e, 0xe3, 0x28, 0x38, 0x04, 0x6b, 0x51, 0x74, 0x06, 0x7f, 0x2c, 0xa3, 0x77, 0x36,
-	0x5f, 0x86, 0x64, 0xb1, 0x0c, 0xc9, 0xdb, 0x32, 0x24, 0x77, 0xab, 0xd0, 0x5b, 0xac, 0x42, 0xef,
-	0x65, 0x15, 0x7a, 0x57, 0x1d, 0x2e, 0xcc, 0x30, 0x4f, 0xa2, 0x14, 0xb3, 0xd2, 0xa8, 0xeb, 0xaf,
-	0x30, 0x33, 0x53, 0x4c, 0x27, 0x15, 0xbb, 0xd6, 0x93, 0xcf, 0x01, 0x00, 0xff, 0x4e, 0x2e, 0x62,
-	0x26, 0x02, 0x00, 0x00,
+	// 656 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x94, 0x54, 0xbf, 0x6f, 0xd3, 0x40,
+	0x18, 0x8d, 0xab, 0x24, 0x22, 0x07, 0x03, 0xbd, 0xa6, 0xa5, 0x58, 0x95, 0x53, 0x8c, 0x4a, 0x53,
+	0xd2, 0xf8, 0xd4, 0x1f, 0x20, 0x21, 0x21, 0x21, 0xc2, 0x80, 0x58, 0x10, 0xb8, 0x88, 0x81, 0x05,
+	0x5d, 0x9d, 0x23, 0xb1, 0xb0, 0xfd, 0xb9, 0xf6, 0xa5, 0x50, 0x55, 0x5d, 0x98, 0x19, 0x90, 0x3a,
+	0xb1, 0x33, 0x30, 0x32, 0xf0, 0x47, 0x74, 0xac, 0x60, 0x41, 0x0c, 0x15, 0x6a, 0x91, 0xf8, 0x17,
+	0x18, 0x91, 0xef, 0xce, 0x0e, 0x09, 0x56, 0x12, 0x96, 0xc8, 0xdf, 0xdd, 0x7b, 0xef, 0x7b, 0x77,
+	0xf7, 0xbe, 0xa0, 0x45, 0xaf, 0xe7, 0xb8, 0x6d, 0xa7, 0x4b, 0xdd, 0x80, 0xc4, 0x5d, 0x97, 0x79,
+	0x6d, 0xb2, 0xbb, 0x46, 0x76, 0x7a, 0x2c, 0xda, 0xb3, 0xc2, 0x08, 0x38, 0xe0, 0x6a, 0x1f, 0x61,
+	0x49, 0x84, 0xb5, 0xbb, 0xa6, 0x4f, 0x53, 0xdf, 0x0d, 0x80, 0x88, 0x5f, 0x09, 0xd4, 0x2f, 0x3b,
+	0x10, 0xfb, 0x10, 0x3f, 0x17, 0x15, 0x91, 0x85, 0xda, 0xaa, 0x76, 0xa0, 0x03, 0x72, 0x3d, 0xf9,
+	0x52, 0xab, 0x0b, 0x1d, 0x80, 0x8e, 0xc7, 0x08, 0x0d, 0x5d, 0x42, 0x83, 0x00, 0x38, 0xe5, 0x2e,
+	0x04, 0x29, 0xe7, 0x4a, 0xae, 0xb3, 0x90, 0x46, 0xd4, 0x4f, 0x21, 0xb5, 0x5c, 0x08, 0x8f, 0x18,
+	0x93, 0x00, 0xb3, 0x8a, 0xf0, 0xe3, 0xe4, 0x28, 0x8f, 0x04, 0xcb, 0x66, 0x3b, 0x3d, 0x16, 0x73,
+	0xf3, 0x29, 0x9a, 0x19, 0x58, 0x8d, 0x43, 0x08, 0x62, 0x86, 0xef, 0xa0, 0xb2, 0x54, 0x9f, 0xd7,
+	0x16, 0xb5, 0xfa, 0xf9, 0xf5, 0x05, 0x2b, 0xef, 0xe4, 0x96, 0x64, 0xb5, 0x2a, 0x47, 0x27, 0xb5,
+	0xc2, 0xc7, 0x5f, 0x9f, 0xae, 0x6b, 0xb6, 0xa2, 0x99, 0x97, 0xd0, 0xac, 0xd0, 0x7d, 0x12, 0x31,
+	0xb6, 0xc5, 0x29, 0x67, 0x69, 0xc3, 0x2d, 0x34, 0x37, 0xbc, 0xa1, 0x7a, 0xde, 0x42, 0xc5, 0xc4,
+	0xae, 0xea, 0x58, 0xcb, 0xef, 0x98, 0xd1, 0x5a, 0xc5, 0xa4, 0xa9, 0x2d, 0x28, 0xe6, 0x0d, 0xd5,
+	0xed, 0x61, 0xcf, 0xf3, 0xdc, 0x17, 0x2e, 0x8b, 0x54, 0x37, 0xbc, 0x80, 0x2a, 0x41, 0xba, 0x26,
+	0x84, 0x2f, 0xd8, 0xfd, 0x05, 0xd3, 0x42, 0x73, 0xc3, 0x34, 0xe5, 0xa5, 0x8a, 0x4a, 0x71, 0xc8,
+	0x02, 0x2e, 0x38, 0xe7, 0x6c, 0x59, 0x98, 0x75, 0x75, 0x85, 0x77, 0x03, 0xa7, 0x0b, 0x59, 0x0f,
+	0x8c, 0x8a, 0x11, 0x00, 0x57, 0xf2, 0xe2, 0xdb, 0x6c, 0xa0, 0x99, 0x01, 0x64, 0x5f, 0x76, 0x97,
+	0x7a, 0x6e, 0x3b, 0x95, 0x15, 0x85, 0x59, 0x47, 0x17, 0xe5, 0x1b, 0x00, 0x78, 0xa9, 0x68, 0x15,
+	0x95, 0xda, 0x2c, 0x00, 0x5f, 0x20, 0x2b, 0xb6, 0x2c, 0xcc, 0xf7, 0x1a, 0x9a, 0xfe, 0x0b, 0x9a,
+	0x3d, 0x56, 0x31, 0x04, 0xf0, 0x24, 0xb4, 0xd5, 0x48, 0xee, 0xe5, 0xfb, 0x49, 0x6d, 0x56, 0xa6,
+	0x2e, 0x6e, 0xbf, 0xb4, 0x5c, 0x20, 0x3e, 0xe5, 0x5d, 0xeb, 0x41, 0xc0, 0xbf, 0x7c, 0x6e, 0x22,
+	0xb9, 0x91, 0x54, 0xb6, 0x20, 0xe2, 0x7b, 0xa8, 0xcc, 0x62, 0x27, 0x82, 0x57, 0xf3, 0x53, 0xff,
+	0x2f, 0xa1, 0xa8, 0xeb, 0xbf, 0x4b, 0xa8, 0x24, 0xbc, 0xe1, 0xb7, 0x1a, 0x2a, 0xcb, 0x64, 0xe0,
+	0x7a, 0xfe, 0x2b, 0xfe, 0x1b, 0x44, 0x7d, 0x65, 0x02, 0xa4, 0x3c, 0xaf, 0xd9, 0x7c, 0xf3, 0xf5,
+	0xe7, 0xe1, 0xd4, 0x32, 0x5e, 0x22, 0x82, 0x12, 0xd2, 0x3d, 0x32, 0x62, 0x3e, 0xf0, 0xa1, 0x86,
+	0x2a, 0x59, 0x6c, 0x70, 0x63, 0x44, 0x9f, 0xe1, 0xb0, 0xea, 0xab, 0x93, 0x81, 0x95, 0xaf, 0x86,
+	0xf0, 0xb5, 0x84, 0xaf, 0x8e, 0xf1, 0x95, 0x44, 0x16, 0x7f, 0xd0, 0x50, 0x25, 0xcb, 0xdd, 0x48,
+	0x57, 0xc3, 0xa1, 0xd6, 0x57, 0x27, 0x03, 0x2b, 0x57, 0xb7, 0x85, 0xab, 0x9b, 0x78, 0x73, 0x8c,
+	0xab, 0x6c, 0x2c, 0xc8, 0x7e, 0xf6, 0x79, 0x90, 0x5c, 0x5e, 0x59, 0x86, 0x78, 0xe4, 0x5b, 0x0e,
+	0x4c, 0x84, 0xbe, 0x32, 0x01, 0x52, 0xb9, 0xdb, 0x14, 0xee, 0x2c, 0xbc, 0x3a, 0xc6, 0x1d, 0x15,
+	0x34, 0xb2, 0x9f, 0x4c, 0xd7, 0x41, 0x92, 0xb0, 0x62, 0x32, 0x02, 0xf8, 0xda, 0xa8, 0xd4, 0xf4,
+	0xc7, 0x49, 0x5f, 0x1e, 0x8b, 0x53, 0x7e, 0x36, 0x84, 0x9f, 0x26, 0x6e, 0x8c, 0xcb, 0x16, 0x80,
+	0x47, 0xf6, 0xc5, 0x54, 0x1e, 0xb4, 0xee, 0x1f, 0x9d, 0x1a, 0xda, 0xf1, 0xa9, 0xa1, 0xfd, 0x38,
+	0x35, 0xb4, 0x77, 0x67, 0x46, 0xe1, 0xf8, 0xcc, 0x28, 0x7c, 0x3b, 0x33, 0x0a, 0xcf, 0x9a, 0x1d,
+	0x97, 0x77, 0x7b, 0xdb, 0x96, 0x03, 0x7e, 0xae, 0xe0, 0xeb, 0x54, 0x92, 0xef, 0x85, 0x2c, 0xde,
+	0x2e, 0x8b, 0xbf, 0xea, 0x8d, 0x3f, 0x03, 0x00, 0x5b, 0x39, 0x00, 0x1e, 0x8a, 0x06, 0x00, 0x00,
 }
 
 // Reference imports to suppress errors if they are not otherwise used.
@@ -160,6 +527,14 @@ const _ = grpc.SupportPackageIsVersion4
 type QueryClient interface {
 	// Parameters queries the parameters of the module.
 	Params(ctx context.Context, in *QueryParamsRequest, opts ...grpc.CallOption) (*QueryParamsResponse, error)
+	// TreeState returns the commitment tree's leaf count, frontier and root.
+	TreeState(ctx context.Context, in *QueryTreeStateRequest, opts ...grpc.CallOption) (*QueryTreeStateResponse, error)
+	// Nullifier reports whether a nullifier (32 bytes; base64url in REST paths) has been spent.
+	Nullifier(ctx context.Context, in *QueryNullifierRequest, opts ...grpc.CallOption) (*QueryNullifierResponse, error)
+	// Anchor reports whether a root (32 bytes; base64url in REST paths) is currently an acceptable anchor.
+	Anchor(ctx context.Context, in *QueryAnchorRequest, opts ...grpc.CallOption) (*QueryAnchorResponse, error)
+	// Pool returns the shielded supply of a denom next to the escrow balance (they must be equal).
+	Pool(ctx context.Context, in *QueryPoolRequest, opts ...grpc.CallOption) (*QueryPoolResponse, error)
 }
 
 type queryClient struct {
@@ -179,10 +554,54 @@ func (c *queryClient) Params(ctx context.Context, in *QueryParamsRequest, opts .
 	return out, nil
 }
 
+func (c *queryClient) TreeState(ctx context.Context, in *QueryTreeStateRequest, opts ...grpc.CallOption) (*QueryTreeStateResponse, error) {
+	out := new(QueryTreeStateResponse)
+	err := c.cc.Invoke(ctx, "/lucidchain.shield.v1.Query/TreeState", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) Nullifier(ctx context.Context, in *QueryNullifierRequest, opts ...grpc.CallOption) (*QueryNullifierResponse, error) {
+	out := new(QueryNullifierResponse)
+	err := c.cc.Invoke(ctx, "/lucidchain.shield.v1.Query/Nullifier", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) Anchor(ctx context.Context, in *QueryAnchorRequest, opts ...grpc.CallOption) (*QueryAnchorResponse, error) {
+	out := new(QueryAnchorResponse)
+	err := c.cc.Invoke(ctx, "/lucidchain.shield.v1.Query/Anchor", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *queryClient) Pool(ctx context.Context, in *QueryPoolRequest, opts ...grpc.CallOption) (*QueryPoolResponse, error) {
+	out := new(QueryPoolResponse)
+	err := c.cc.Invoke(ctx, "/lucidchain.shield.v1.Query/Pool", in, out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // QueryServer is the server API for Query service.
 type QueryServer interface {
 	// Parameters queries the parameters of the module.
 	Params(context.Context, *QueryParamsRequest) (*QueryParamsResponse, error)
+	// TreeState returns the commitment tree's leaf count, frontier and root.
+	TreeState(context.Context, *QueryTreeStateRequest) (*QueryTreeStateResponse, error)
+	// Nullifier reports whether a nullifier (32 bytes; base64url in REST paths) has been spent.
+	Nullifier(context.Context, *QueryNullifierRequest) (*QueryNullifierResponse, error)
+	// Anchor reports whether a root (32 bytes; base64url in REST paths) is currently an acceptable anchor.
+	Anchor(context.Context, *QueryAnchorRequest) (*QueryAnchorResponse, error)
+	// Pool returns the shielded supply of a denom next to the escrow balance (they must be equal).
+	Pool(context.Context, *QueryPoolRequest) (*QueryPoolResponse, error)
 }
 
 // UnimplementedQueryServer can be embedded to have forward compatible implementations.
@@ -191,6 +610,18 @@ type UnimplementedQueryServer struct {
 
 func (*UnimplementedQueryServer) Params(ctx context.Context, req *QueryParamsRequest) (*QueryParamsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Params not implemented")
+}
+func (*UnimplementedQueryServer) TreeState(ctx context.Context, req *QueryTreeStateRequest) (*QueryTreeStateResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method TreeState not implemented")
+}
+func (*UnimplementedQueryServer) Nullifier(ctx context.Context, req *QueryNullifierRequest) (*QueryNullifierResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Nullifier not implemented")
+}
+func (*UnimplementedQueryServer) Anchor(ctx context.Context, req *QueryAnchorRequest) (*QueryAnchorResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Anchor not implemented")
+}
+func (*UnimplementedQueryServer) Pool(ctx context.Context, req *QueryPoolRequest) (*QueryPoolResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Pool not implemented")
 }
 
 func RegisterQueryServer(s grpc1.Server, srv QueryServer) {
@@ -215,6 +646,78 @@ func _Query_Params_Handler(srv interface{}, ctx context.Context, dec func(interf
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Query_TreeState_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryTreeStateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).TreeState(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/lucidchain.shield.v1.Query/TreeState",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).TreeState(ctx, req.(*QueryTreeStateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_Nullifier_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryNullifierRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).Nullifier(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/lucidchain.shield.v1.Query/Nullifier",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).Nullifier(ctx, req.(*QueryNullifierRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_Anchor_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryAnchorRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).Anchor(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/lucidchain.shield.v1.Query/Anchor",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).Anchor(ctx, req.(*QueryAnchorRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Query_Pool_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(QueryPoolRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(QueryServer).Pool(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: "/lucidchain.shield.v1.Query/Pool",
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(QueryServer).Pool(ctx, req.(*QueryPoolRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 var Query_serviceDesc = _Query_serviceDesc
 var _Query_serviceDesc = grpc.ServiceDesc{
 	ServiceName: "lucidchain.shield.v1.Query",
@@ -223,6 +726,22 @@ var _Query_serviceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Params",
 			Handler:    _Query_Params_Handler,
+		},
+		{
+			MethodName: "TreeState",
+			Handler:    _Query_TreeState_Handler,
+		},
+		{
+			MethodName: "Nullifier",
+			Handler:    _Query_Nullifier_Handler,
+		},
+		{
+			MethodName: "Anchor",
+			Handler:    _Query_Anchor_Handler,
+		},
+		{
+			MethodName: "Pool",
+			Handler:    _Query_Pool_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
@@ -285,6 +804,261 @@ func (m *QueryParamsResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	return len(dAtA) - i, nil
 }
 
+func (m *QueryTreeStateRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryTreeStateRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryTreeStateRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryTreeStateResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryTreeStateResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryTreeStateResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size, err := m.Tree.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintQuery(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryNullifierRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryNullifierRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryNullifierRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Nullifier) > 0 {
+		i -= len(m.Nullifier)
+		copy(dAtA[i:], m.Nullifier)
+		i = encodeVarintQuery(dAtA, i, uint64(len(m.Nullifier)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryNullifierResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryNullifierResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryNullifierResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Spent {
+		i--
+		if m.Spent {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryAnchorRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryAnchorRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryAnchorRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Root) > 0 {
+		i -= len(m.Root)
+		copy(dAtA[i:], m.Root)
+		i = encodeVarintQuery(dAtA, i, uint64(len(m.Root)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryAnchorResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryAnchorResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryAnchorResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if m.Valid {
+		i--
+		if m.Valid {
+			dAtA[i] = 1
+		} else {
+			dAtA[i] = 0
+		}
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryPoolRequest) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryPoolRequest) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryPoolRequest) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Denom) > 0 {
+		i -= len(m.Denom)
+		copy(dAtA[i:], m.Denom)
+		i = encodeVarintQuery(dAtA, i, uint64(len(m.Denom)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *QueryPoolResponse) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *QueryPoolResponse) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *QueryPoolResponse) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size := m.Escrow.Size()
+		i -= size
+		if _, err := m.Escrow.MarshalTo(dAtA[i:]); err != nil {
+			return 0, err
+		}
+		i = encodeVarintQuery(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	{
+		size := m.Pool.Size()
+		i -= size
+		if _, err := m.Pool.MarshalTo(dAtA[i:]); err != nil {
+			return 0, err
+		}
+		i = encodeVarintQuery(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0xa
+	return len(dAtA) - i, nil
+}
+
 func encodeVarintQuery(dAtA []byte, offset int, v uint64) int {
 	offset -= sovQuery(v)
 	base := offset
@@ -312,6 +1086,102 @@ func (m *QueryParamsResponse) Size() (n int) {
 	var l int
 	_ = l
 	l = m.Params.Size()
+	n += 1 + l + sovQuery(uint64(l))
+	return n
+}
+
+func (m *QueryTreeStateRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	return n
+}
+
+func (m *QueryTreeStateResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = m.Tree.Size()
+	n += 1 + l + sovQuery(uint64(l))
+	return n
+}
+
+func (m *QueryNullifierRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Nullifier)
+	if l > 0 {
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryNullifierResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Spent {
+		n += 2
+	}
+	return n
+}
+
+func (m *QueryAnchorRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Root)
+	if l > 0 {
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryAnchorResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Valid {
+		n += 2
+	}
+	return n
+}
+
+func (m *QueryPoolRequest) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Denom)
+	if l > 0 {
+		n += 1 + l + sovQuery(uint64(l))
+	}
+	return n
+}
+
+func (m *QueryPoolResponse) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = m.Pool.Size()
+	n += 1 + l + sovQuery(uint64(l))
+	l = m.Escrow.Size()
 	n += 1 + l + sovQuery(uint64(l))
 	return n
 }
@@ -431,6 +1301,647 @@ func (m *QueryParamsResponse) Unmarshal(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if err := m.Params.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryTreeStateRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryTreeStateRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryTreeStateRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryTreeStateResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryTreeStateResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryTreeStateResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Tree", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Tree.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryNullifierRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryNullifierRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryNullifierRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Nullifier", wireType)
+			}
+			var byteLen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				byteLen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if byteLen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + byteLen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Nullifier = append(m.Nullifier[:0], dAtA[iNdEx:postIndex]...)
+			if m.Nullifier == nil {
+				m.Nullifier = []byte{}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryNullifierResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryNullifierResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryNullifierResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Spent", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.Spent = bool(v != 0)
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryAnchorRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryAnchorRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryAnchorRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Root", wireType)
+			}
+			var byteLen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				byteLen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if byteLen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + byteLen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Root = append(m.Root[:0], dAtA[iNdEx:postIndex]...)
+			if m.Root == nil {
+				m.Root = []byte{}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryAnchorResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryAnchorResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryAnchorResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Valid", wireType)
+			}
+			var v int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				v |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			m.Valid = bool(v != 0)
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryPoolRequest) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryPoolRequest: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryPoolRequest: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Denom", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Denom = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipQuery(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *QueryPoolResponse) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowQuery
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: QueryPoolResponse: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: QueryPoolResponse: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pool", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Pool.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Escrow", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowQuery
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthQuery
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthQuery
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Escrow.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex

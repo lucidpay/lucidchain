@@ -4,7 +4,9 @@
 package types
 
 import (
+	cosmossdk_io_math "cosmossdk.io/math"
 	fmt "fmt"
+	_ "github.com/cosmos/cosmos-proto"
 	_ "github.com/cosmos/cosmos-sdk/types/tx/amino"
 	_ "github.com/cosmos/gogoproto/gogoproto"
 	proto "github.com/cosmos/gogoproto/proto"
@@ -24,17 +26,120 @@ var _ = math.Inf
 // proto package needs to be updated.
 const _ = proto.GoGoProtoPackageIsVersion3 // please upgrade the proto package
 
+// Anchor is one accepted tree root. seq increases by one per recorded root.
+type Anchor struct {
+	Seq  uint64 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	Root []byte `protobuf:"bytes,2,opt,name=root,proto3" json:"root,omitempty"`
+}
+
+func (m *Anchor) Reset()         { *m = Anchor{} }
+func (m *Anchor) String() string { return proto.CompactTextString(m) }
+func (*Anchor) ProtoMessage()    {}
+func (*Anchor) Descriptor() ([]byte, []int) {
+	return fileDescriptor_ddc0a228740d8a96, []int{0}
+}
+func (m *Anchor) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *Anchor) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_Anchor.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *Anchor) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_Anchor.Merge(m, src)
+}
+func (m *Anchor) XXX_Size() int {
+	return m.Size()
+}
+func (m *Anchor) XXX_DiscardUnknown() {
+	xxx_messageInfo_Anchor.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_Anchor proto.InternalMessageInfo
+
+func (m *Anchor) GetSeq() uint64 {
+	if m != nil {
+		return m.Seq
+	}
+	return 0
+}
+
+func (m *Anchor) GetRoot() []byte {
+	if m != nil {
+		return m.Root
+	}
+	return nil
+}
+
+// PoolEntry is the shielded supply of one denom. It must equal the module account's balance.
+type PoolEntry struct {
+	Denom  string                `protobuf:"bytes,1,opt,name=denom,proto3" json:"denom,omitempty"`
+	Amount cosmossdk_io_math.Int `protobuf:"bytes,2,opt,name=amount,proto3,customtype=cosmossdk.io/math.Int" json:"amount"`
+}
+
+func (m *PoolEntry) Reset()         { *m = PoolEntry{} }
+func (m *PoolEntry) String() string { return proto.CompactTextString(m) }
+func (*PoolEntry) ProtoMessage()    {}
+func (*PoolEntry) Descriptor() ([]byte, []int) {
+	return fileDescriptor_ddc0a228740d8a96, []int{1}
+}
+func (m *PoolEntry) XXX_Unmarshal(b []byte) error {
+	return m.Unmarshal(b)
+}
+func (m *PoolEntry) XXX_Marshal(b []byte, deterministic bool) ([]byte, error) {
+	if deterministic {
+		return xxx_messageInfo_PoolEntry.Marshal(b, m, deterministic)
+	} else {
+		b = b[:cap(b)]
+		n, err := m.MarshalToSizedBuffer(b)
+		if err != nil {
+			return nil, err
+		}
+		return b[:n], nil
+	}
+}
+func (m *PoolEntry) XXX_Merge(src proto.Message) {
+	xxx_messageInfo_PoolEntry.Merge(m, src)
+}
+func (m *PoolEntry) XXX_Size() int {
+	return m.Size()
+}
+func (m *PoolEntry) XXX_DiscardUnknown() {
+	xxx_messageInfo_PoolEntry.DiscardUnknown(m)
+}
+
+var xxx_messageInfo_PoolEntry proto.InternalMessageInfo
+
+func (m *PoolEntry) GetDenom() string {
+	if m != nil {
+		return m.Denom
+	}
+	return ""
+}
+
 // GenesisState defines the shield module's genesis state.
 type GenesisState struct {
-	// params defines all the parameters of the module.
-	Params Params `protobuf:"bytes,1,opt,name=params,proto3" json:"params"`
+	Params  Params    `protobuf:"bytes,1,opt,name=params,proto3" json:"params"`
+	Tree    TreeState `protobuf:"bytes,2,opt,name=tree,proto3" json:"tree"`
+	Anchors []Anchor  `protobuf:"bytes,3,rep,name=anchors,proto3" json:"anchors"`
+	// nullifiers are 32-byte digests.
+	Nullifiers [][]byte    `protobuf:"bytes,4,rep,name=nullifiers,proto3" json:"nullifiers,omitempty"`
+	Pool       []PoolEntry `protobuf:"bytes,5,rep,name=pool,proto3" json:"pool"`
 }
 
 func (m *GenesisState) Reset()         { *m = GenesisState{} }
 func (m *GenesisState) String() string { return proto.CompactTextString(m) }
 func (*GenesisState) ProtoMessage()    {}
 func (*GenesisState) Descriptor() ([]byte, []int) {
-	return fileDescriptor_ddc0a228740d8a96, []int{0}
+	return fileDescriptor_ddc0a228740d8a96, []int{2}
 }
 func (m *GenesisState) XXX_Unmarshal(b []byte) error {
 	return m.Unmarshal(b)
@@ -70,7 +175,37 @@ func (m *GenesisState) GetParams() Params {
 	return Params{}
 }
 
+func (m *GenesisState) GetTree() TreeState {
+	if m != nil {
+		return m.Tree
+	}
+	return TreeState{}
+}
+
+func (m *GenesisState) GetAnchors() []Anchor {
+	if m != nil {
+		return m.Anchors
+	}
+	return nil
+}
+
+func (m *GenesisState) GetNullifiers() [][]byte {
+	if m != nil {
+		return m.Nullifiers
+	}
+	return nil
+}
+
+func (m *GenesisState) GetPool() []PoolEntry {
+	if m != nil {
+		return m.Pool
+	}
+	return nil
+}
+
 func init() {
+	proto.RegisterType((*Anchor)(nil), "lucidchain.shield.v1.Anchor")
+	proto.RegisterType((*PoolEntry)(nil), "lucidchain.shield.v1.PoolEntry")
 	proto.RegisterType((*GenesisState)(nil), "lucidchain.shield.v1.GenesisState")
 }
 
@@ -79,21 +214,109 @@ func init() {
 }
 
 var fileDescriptor_ddc0a228740d8a96 = []byte{
-	// 212 bytes of a gzipped FileDescriptorProto
-	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xe2, 0x52, 0xca, 0x29, 0x4d, 0xce,
-	0x4c, 0x49, 0xce, 0x48, 0xcc, 0xcc, 0xd3, 0x2f, 0xce, 0xc8, 0x4c, 0xcd, 0x49, 0xd1, 0x2f, 0x33,
-	0xd4, 0x4f, 0x4f, 0xcd, 0x4b, 0x2d, 0xce, 0x2c, 0xd6, 0x2b, 0x28, 0xca, 0x2f, 0xc9, 0x17, 0x12,
-	0x41, 0xa8, 0xd1, 0x83, 0xa8, 0xd1, 0x2b, 0x33, 0x94, 0x12, 0x4c, 0xcc, 0xcd, 0xcc, 0xcb, 0xd7,
-	0x07, 0x93, 0x10, 0x85, 0x52, 0x22, 0xe9, 0xf9, 0xe9, 0xf9, 0x60, 0xa6, 0x3e, 0x88, 0x05, 0x15,
-	0x55, 0xc4, 0x6a, 0x45, 0x41, 0x62, 0x51, 0x62, 0x2e, 0xd4, 0x06, 0x25, 0x7f, 0x2e, 0x1e, 0x77,
-	0x88, 0x95, 0xc1, 0x25, 0x89, 0x25, 0xa9, 0x42, 0xf6, 0x5c, 0x6c, 0x10, 0x79, 0x09, 0x46, 0x05,
-	0x46, 0x0d, 0x6e, 0x23, 0x19, 0x3d, 0x6c, 0x4e, 0xd0, 0x0b, 0x00, 0xab, 0x71, 0xe2, 0x3c, 0x71,
-	0x4f, 0x9e, 0x61, 0xc5, 0xf3, 0x0d, 0x5a, 0x8c, 0x41, 0x50, 0x6d, 0x4e, 0xee, 0x27, 0x1e, 0xc9,
-	0x31, 0x5e, 0x78, 0x24, 0xc7, 0xf8, 0xe0, 0x91, 0x1c, 0xe3, 0x84, 0xc7, 0x72, 0x0c, 0x17, 0x1e,
-	0xcb, 0x31, 0xdc, 0x78, 0x2c, 0xc7, 0x10, 0xa5, 0x9b, 0x9e, 0x59, 0x92, 0x51, 0x9a, 0xa4, 0x97,
-	0x9c, 0x9f, 0xab, 0x0f, 0x36, 0xb4, 0x20, 0xb1, 0x52, 0x1f, 0xc9, 0x85, 0x15, 0x30, 0x37, 0x96,
-	0x54, 0x16, 0xa4, 0x16, 0x27, 0xb1, 0x81, 0x1d, 0x68, 0x0c, 0x18, 0x00, 0x80, 0xa5, 0x0c, 0x3d,
-	0x28, 0x01, 0x00, 0x00,
+	// 429 bytes of a gzipped FileDescriptorProto
+	0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x74, 0x92, 0xc1, 0x6e, 0xd3, 0x40,
+	0x10, 0x86, 0xe3, 0x3a, 0x0d, 0xca, 0x36, 0x07, 0x58, 0x05, 0xc9, 0x54, 0xc8, 0x31, 0x39, 0x45,
+	0xa0, 0xee, 0xaa, 0xe5, 0x0e, 0x6a, 0x10, 0xaa, 0x7a, 0xab, 0x0c, 0x27, 0x2e, 0x68, 0x6b, 0x6f,
+	0xed, 0x15, 0xf6, 0x8e, 0xd9, 0x5d, 0x57, 0xe4, 0x2d, 0x78, 0x0c, 0x8e, 0x08, 0xf1, 0x10, 0x3d,
+	0x56, 0x9c, 0x10, 0x87, 0x0a, 0x25, 0x07, 0x5e, 0x03, 0x79, 0xd7, 0x01, 0x57, 0x72, 0x2f, 0xd6,
+	0xcc, 0xf8, 0xff, 0x76, 0x66, 0x7e, 0x0d, 0x9a, 0x17, 0x75, 0x22, 0xd2, 0x24, 0x67, 0x42, 0x52,
+	0x9d, 0x0b, 0x5e, 0xa4, 0xf4, 0xf2, 0x90, 0x66, 0x5c, 0x72, 0x2d, 0x34, 0xa9, 0x14, 0x18, 0xc0,
+	0xd3, 0xff, 0x1a, 0xe2, 0x34, 0xe4, 0xf2, 0x70, 0xff, 0x01, 0x2b, 0x85, 0x04, 0x6a, 0xbf, 0x4e,
+	0xb8, 0xff, 0x28, 0x01, 0x5d, 0x82, 0x7e, 0x6f, 0x33, 0xea, 0x92, 0xf6, 0xd7, 0x34, 0x83, 0x0c,
+	0x5c, 0xbd, 0x89, 0xda, 0xea, 0x93, 0xde, 0xee, 0x15, 0x53, 0xac, 0xdc, 0x82, 0xb3, 0x5e, 0x89,
+	0x51, 0x9c, 0x3b, 0xc1, 0x9c, 0xa0, 0xd1, 0xb1, 0x4c, 0x72, 0x50, 0xf8, 0x3e, 0xf2, 0x35, 0xff,
+	0x18, 0x78, 0x91, 0xb7, 0x18, 0xc6, 0x4d, 0x88, 0x31, 0x1a, 0x2a, 0x00, 0x13, 0xec, 0x44, 0xde,
+	0x62, 0x12, 0xdb, 0x78, 0x7e, 0x81, 0xc6, 0x67, 0x00, 0xc5, 0x6b, 0x69, 0xd4, 0x0a, 0x4f, 0xd1,
+	0x6e, 0xca, 0x25, 0x94, 0x16, 0x1a, 0xc7, 0x2e, 0xc1, 0xaf, 0xd0, 0x88, 0x95, 0x50, 0x4b, 0x07,
+	0x8e, 0x97, 0xcf, 0xae, 0x6e, 0x66, 0x83, 0x5f, 0x37, 0xb3, 0x87, 0x6e, 0x25, 0x9d, 0x7e, 0x20,
+	0x02, 0x68, 0xc9, 0x4c, 0x4e, 0x4e, 0xa5, 0xf9, 0xf1, 0xfd, 0x00, 0xb5, 0xbb, 0x9e, 0x4a, 0x13,
+	0xb7, 0xe8, 0xfc, 0xdb, 0x0e, 0x9a, 0x9c, 0x38, 0x1f, 0xdf, 0x18, 0x66, 0x38, 0x7e, 0x89, 0x46,
+	0x6e, 0x33, 0xdb, 0x6c, 0xef, 0xe8, 0x31, 0xe9, 0xf3, 0x95, 0x9c, 0x59, 0xcd, 0x72, 0xdc, 0xf4,
+	0xfc, 0xf2, 0xe7, 0xeb, 0x53, 0x2f, 0x6e, 0x31, 0xfc, 0x02, 0x0d, 0x9b, 0xbd, 0xed, 0x50, 0x7b,
+	0x47, 0xb3, 0x7e, 0xfc, 0xad, 0xe2, 0xdc, 0xf6, 0xeb, 0xbe, 0x60, 0x39, 0x7c, 0x8c, 0xee, 0x31,
+	0xeb, 0x94, 0x0e, 0xfc, 0xc8, 0xbf, 0x7b, 0x02, 0x67, 0x67, 0x97, 0xdf, 0x72, 0x38, 0x44, 0x48,
+	0xd6, 0x45, 0x21, 0x2e, 0x04, 0x57, 0x3a, 0x18, 0x46, 0xfe, 0x62, 0x12, 0x77, 0x2a, 0xcd, 0x88,
+	0x15, 0x40, 0x11, 0xec, 0x46, 0xfe, 0xdd, 0x23, 0xfe, 0xb3, 0xff, 0xd6, 0x88, 0x0d, 0xb7, 0x3c,
+	0xb9, 0x5a, 0x87, 0xde, 0xf5, 0x3a, 0xf4, 0x7e, 0xaf, 0x43, 0xef, 0xf3, 0x26, 0x1c, 0x5c, 0x6f,
+	0xc2, 0xc1, 0xcf, 0x4d, 0x38, 0x78, 0x77, 0x90, 0x09, 0x93, 0xd7, 0xe7, 0x24, 0x81, 0x92, 0xda,
+	0x57, 0x2b, 0xb6, 0xa2, 0x9d, 0xdb, 0xf8, 0xb4, 0xbd, 0x0e, 0xb3, 0xaa, 0xb8, 0x3e, 0x1f, 0xd9,
+	0xe3, 0x78, 0xfe, 0x77, 0x00, 0x1b, 0x9d, 0x26, 0xd8, 0xe0, 0x02, 0x00, 0x00,
+}
+
+func (m *Anchor) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *Anchor) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *Anchor) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	if len(m.Root) > 0 {
+		i -= len(m.Root)
+		copy(dAtA[i:], m.Root)
+		i = encodeVarintGenesis(dAtA, i, uint64(len(m.Root)))
+		i--
+		dAtA[i] = 0x12
+	}
+	if m.Seq != 0 {
+		i = encodeVarintGenesis(dAtA, i, uint64(m.Seq))
+		i--
+		dAtA[i] = 0x8
+	}
+	return len(dAtA) - i, nil
+}
+
+func (m *PoolEntry) Marshal() (dAtA []byte, err error) {
+	size := m.Size()
+	dAtA = make([]byte, size)
+	n, err := m.MarshalToSizedBuffer(dAtA[:size])
+	if err != nil {
+		return nil, err
+	}
+	return dAtA[:n], nil
+}
+
+func (m *PoolEntry) MarshalTo(dAtA []byte) (int, error) {
+	size := m.Size()
+	return m.MarshalToSizedBuffer(dAtA[:size])
+}
+
+func (m *PoolEntry) MarshalToSizedBuffer(dAtA []byte) (int, error) {
+	i := len(dAtA)
+	_ = i
+	var l int
+	_ = l
+	{
+		size := m.Amount.Size()
+		i -= size
+		if _, err := m.Amount.MarshalTo(dAtA[i:]); err != nil {
+			return 0, err
+		}
+		i = encodeVarintGenesis(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
+	if len(m.Denom) > 0 {
+		i -= len(m.Denom)
+		copy(dAtA[i:], m.Denom)
+		i = encodeVarintGenesis(dAtA, i, uint64(len(m.Denom)))
+		i--
+		dAtA[i] = 0xa
+	}
+	return len(dAtA) - i, nil
 }
 
 func (m *GenesisState) Marshal() (dAtA []byte, err error) {
@@ -116,6 +339,53 @@ func (m *GenesisState) MarshalToSizedBuffer(dAtA []byte) (int, error) {
 	_ = i
 	var l int
 	_ = l
+	if len(m.Pool) > 0 {
+		for iNdEx := len(m.Pool) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Pool[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintGenesis(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0x2a
+		}
+	}
+	if len(m.Nullifiers) > 0 {
+		for iNdEx := len(m.Nullifiers) - 1; iNdEx >= 0; iNdEx-- {
+			i -= len(m.Nullifiers[iNdEx])
+			copy(dAtA[i:], m.Nullifiers[iNdEx])
+			i = encodeVarintGenesis(dAtA, i, uint64(len(m.Nullifiers[iNdEx])))
+			i--
+			dAtA[i] = 0x22
+		}
+	}
+	if len(m.Anchors) > 0 {
+		for iNdEx := len(m.Anchors) - 1; iNdEx >= 0; iNdEx-- {
+			{
+				size, err := m.Anchors[iNdEx].MarshalToSizedBuffer(dAtA[:i])
+				if err != nil {
+					return 0, err
+				}
+				i -= size
+				i = encodeVarintGenesis(dAtA, i, uint64(size))
+			}
+			i--
+			dAtA[i] = 0x1a
+		}
+	}
+	{
+		size, err := m.Tree.MarshalToSizedBuffer(dAtA[:i])
+		if err != nil {
+			return 0, err
+		}
+		i -= size
+		i = encodeVarintGenesis(dAtA, i, uint64(size))
+	}
+	i--
+	dAtA[i] = 0x12
 	{
 		size, err := m.Params.MarshalToSizedBuffer(dAtA[:i])
 		if err != nil {
@@ -140,6 +410,37 @@ func encodeVarintGenesis(dAtA []byte, offset int, v uint64) int {
 	dAtA[offset] = uint8(v)
 	return base
 }
+func (m *Anchor) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	if m.Seq != 0 {
+		n += 1 + sovGenesis(uint64(m.Seq))
+	}
+	l = len(m.Root)
+	if l > 0 {
+		n += 1 + l + sovGenesis(uint64(l))
+	}
+	return n
+}
+
+func (m *PoolEntry) Size() (n int) {
+	if m == nil {
+		return 0
+	}
+	var l int
+	_ = l
+	l = len(m.Denom)
+	if l > 0 {
+		n += 1 + l + sovGenesis(uint64(l))
+	}
+	l = m.Amount.Size()
+	n += 1 + l + sovGenesis(uint64(l))
+	return n
+}
+
 func (m *GenesisState) Size() (n int) {
 	if m == nil {
 		return 0
@@ -148,6 +449,26 @@ func (m *GenesisState) Size() (n int) {
 	_ = l
 	l = m.Params.Size()
 	n += 1 + l + sovGenesis(uint64(l))
+	l = m.Tree.Size()
+	n += 1 + l + sovGenesis(uint64(l))
+	if len(m.Anchors) > 0 {
+		for _, e := range m.Anchors {
+			l = e.Size()
+			n += 1 + l + sovGenesis(uint64(l))
+		}
+	}
+	if len(m.Nullifiers) > 0 {
+		for _, b := range m.Nullifiers {
+			l = len(b)
+			n += 1 + l + sovGenesis(uint64(l))
+		}
+	}
+	if len(m.Pool) > 0 {
+		for _, e := range m.Pool {
+			l = e.Size()
+			n += 1 + l + sovGenesis(uint64(l))
+		}
+	}
 	return n
 }
 
@@ -156,6 +477,225 @@ func sovGenesis(x uint64) (n int) {
 }
 func sozGenesis(x uint64) (n int) {
 	return sovGenesis(uint64((x << 1) ^ uint64((int64(x) >> 63))))
+}
+func (m *Anchor) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowGenesis
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: Anchor: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: Anchor: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 0 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Seq", wireType)
+			}
+			m.Seq = 0
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				m.Seq |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Root", wireType)
+			}
+			var byteLen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				byteLen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if byteLen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + byteLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Root = append(m.Root[:0], dAtA[iNdEx:postIndex]...)
+			if m.Root == nil {
+				m.Root = []byte{}
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipGenesis(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
+}
+func (m *PoolEntry) Unmarshal(dAtA []byte) error {
+	l := len(dAtA)
+	iNdEx := 0
+	for iNdEx < l {
+		preIndex := iNdEx
+		var wire uint64
+		for shift := uint(0); ; shift += 7 {
+			if shift >= 64 {
+				return ErrIntOverflowGenesis
+			}
+			if iNdEx >= l {
+				return io.ErrUnexpectedEOF
+			}
+			b := dAtA[iNdEx]
+			iNdEx++
+			wire |= uint64(b&0x7F) << shift
+			if b < 0x80 {
+				break
+			}
+		}
+		fieldNum := int32(wire >> 3)
+		wireType := int(wire & 0x7)
+		if wireType == 4 {
+			return fmt.Errorf("proto: PoolEntry: wiretype end group for non-group")
+		}
+		if fieldNum <= 0 {
+			return fmt.Errorf("proto: PoolEntry: illegal tag %d (wire type %d)", fieldNum, wire)
+		}
+		switch fieldNum {
+		case 1:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Denom", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Denom = string(dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Amount", wireType)
+			}
+			var stringLen uint64
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				stringLen |= uint64(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			intStringLen := int(stringLen)
+			if intStringLen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + intStringLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Amount.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		default:
+			iNdEx = preIndex
+			skippy, err := skipGenesis(dAtA[iNdEx:])
+			if err != nil {
+				return err
+			}
+			if (skippy < 0) || (iNdEx+skippy) < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if (iNdEx + skippy) > l {
+				return io.ErrUnexpectedEOF
+			}
+			iNdEx += skippy
+		}
+	}
+
+	if iNdEx > l {
+		return io.ErrUnexpectedEOF
+	}
+	return nil
 }
 func (m *GenesisState) Unmarshal(dAtA []byte) error {
 	l := len(dAtA)
@@ -216,6 +756,139 @@ func (m *GenesisState) Unmarshal(dAtA []byte) error {
 				return io.ErrUnexpectedEOF
 			}
 			if err := m.Params.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 2:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Tree", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			if err := m.Tree.Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 3:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Anchors", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Anchors = append(m.Anchors, Anchor{})
+			if err := m.Anchors[len(m.Anchors)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
+				return err
+			}
+			iNdEx = postIndex
+		case 4:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Nullifiers", wireType)
+			}
+			var byteLen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				byteLen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if byteLen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + byteLen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Nullifiers = append(m.Nullifiers, make([]byte, postIndex-iNdEx))
+			copy(m.Nullifiers[len(m.Nullifiers)-1], dAtA[iNdEx:postIndex])
+			iNdEx = postIndex
+		case 5:
+			if wireType != 2 {
+				return fmt.Errorf("proto: wrong wireType = %d for field Pool", wireType)
+			}
+			var msglen int
+			for shift := uint(0); ; shift += 7 {
+				if shift >= 64 {
+					return ErrIntOverflowGenesis
+				}
+				if iNdEx >= l {
+					return io.ErrUnexpectedEOF
+				}
+				b := dAtA[iNdEx]
+				iNdEx++
+				msglen |= int(b&0x7F) << shift
+				if b < 0x80 {
+					break
+				}
+			}
+			if msglen < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			postIndex := iNdEx + msglen
+			if postIndex < 0 {
+				return ErrInvalidLengthGenesis
+			}
+			if postIndex > l {
+				return io.ErrUnexpectedEOF
+			}
+			m.Pool = append(m.Pool, PoolEntry{})
+			if err := m.Pool[len(m.Pool)-1].Unmarshal(dAtA[iNdEx:postIndex]); err != nil {
 				return err
 			}
 			iNdEx = postIndex

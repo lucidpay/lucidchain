@@ -35,6 +35,8 @@ type ModuleInputs struct {
 
 	AuthKeeper types.AuthKeeper
 	BankKeeper types.BankKeeper
+	// Verifier is supplied by the app (the wasm-backed verifiers.ShieldPQ, or a stub for CLI).
+	Verifier types.Verifier
 }
 
 type ModuleOutputs struct {
@@ -56,6 +58,7 @@ func ProvideModule(in ModuleInputs) ModuleOutputs {
 		in.AddressCodec,
 		authority,
 		in.BankKeeper,
+		in.Verifier,
 	)
 	m := NewAppModule(in.Cdc, k, in.AuthKeeper, in.BankKeeper)
 

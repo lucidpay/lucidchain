@@ -1,5 +1,5 @@
 [workspace]
-members=["av-zone","pq-verifier-guest"]
+members=["av-zone","pq-verifier-guest","av-shield","pq-shield-guest"]
 resolver="2"
 
 [profile.test]

@@ -2,10 +2,11 @@ syntax = "proto3";
 package lucidchain.shield.v1;
 
 import "amino/amino.proto";
-import "cosmos/base/query/v1beta1/pagination.proto";
+import "cosmos_proto/cosmos.proto";
 import "gogoproto/gogo.proto";
 import "google/api/annotations.proto";
 import "lucidchain/shield/v1/params.proto";
+import "lucidchain/shield/v1/tree.proto";
 
 option go_package = "github.com/lucidpay/lucidchain/x/shield/types";
 
@@ -14,6 +15,26 @@ service Query {
   // Parameters queries the parameters of the module.
   rpc Params(QueryParamsRequest) returns (QueryParamsResponse) {
     option (google.api.http).get = "/lucidpay/lucidchain/shield/v1/params";
+  }
+
+  // TreeState returns the commitment tree's leaf count, frontier and root.
+  rpc TreeState(QueryTreeStateRequest) returns (QueryTreeStateResponse) {
+    option (google.api.http).get = "/lucidpay/lucidchain/shield/v1/tree";
+  }
+
+  // Nullifier reports whether a nullifier (32 bytes; base64url in REST paths) has been spent.
+  rpc Nullifier(QueryNullifierRequest) returns (QueryNullifierResponse) {
+    option (google.api.http).get = "/lucidpay/lucidchain/shield/v1/nullifier/{nullifier}";
+  }
+
+  // Anchor reports whether a root (32 bytes; base64url in REST paths) is currently an acceptable anchor.
+  rpc Anchor(QueryAnchorRequest) returns (QueryAnchorResponse) {
+    option (google.api.http).get = "/lucidpay/lucidchain/shield/v1/anchor/{root}";
+  }
+
+  // Pool returns the shielded supply of a denom next to the escrow balance (they must be equal).
+  rpc Pool(QueryPoolRequest) returns (QueryPoolResponse) {
+    option (google.api.http).get = "/lucidpay/lucidchain/shield/v1/pool/{denom}";
   }
 }
 
@@ -26,5 +47,40 @@ message QueryParamsResponse {
   Params params = 1 [
     (gogoproto.nullable) = false,
     (amino.dont_omitempty) = true
+  ];
+}
+
+message QueryTreeStateRequest {}
+message QueryTreeStateResponse {
+  TreeState tree = 1 [(gogoproto.nullable) = false];
+}
+
+message QueryNullifierRequest {
+  bytes nullifier = 1;
+}
+message QueryNullifierResponse {
+  bool spent = 1;
+}
+
+message QueryAnchorRequest {
+  bytes root = 1;
+}
+message QueryAnchorResponse {
+  bool valid = 1;
+}
+
+message QueryPoolRequest {
+  string denom = 1;
+}
+message QueryPoolResponse {
+  string pool = 1 [
+    (cosmos_proto.scalar)  = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable)   = false
+  ];
+  string escrow = 2 [
+    (cosmos_proto.scalar)  = "cosmos.Int",
+    (gogoproto.customtype) = "cosmossdk.io/math.Int",
+    (gogoproto.nullable)   = false
   ];
 }

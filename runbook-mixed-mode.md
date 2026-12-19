@@ -9,7 +9,9 @@ You need latest Ingnite, go compiler and Rust compiler
 ```bash
 cd $HOME/go/src/github.com/lucidpay/lucidchain/rust_reference
 chmod +x ./scripts/build_wasm.sh
+chmod +x ./scripts/build_wasm_shield.sh
 PQ_VERIFY=1 ./scripts/build_wasm.sh
+PQ_VERIFY=1 ./scripts/build_wasm_shield.sh
 cd ..
 ignite cosmos chain build
 cd

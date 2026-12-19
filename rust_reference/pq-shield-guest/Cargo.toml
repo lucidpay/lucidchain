@@ -1,0 +1,20 @@
+[package]
+name = "pq-shield-guest"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+
+# rlib stays so native tests can call `wasm::serve_frame` directly; the wasm module is the cdylib.
+[lib]
+name = "pq_shield_guest"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# Verifier only. Deliberately no mock/accept-all feature: this guest has no test-only bypass.
+av-shield = { path = "../av-shield" }
+
+[dev-dependencies]
+# Fixtures for tests and examples only. With resolver 2 this feature is NOT enabled for the wasm build
+# (scripts/zone_compat.sh gate 7 checks the guest's normal+build graph).
+av-shield = { path = "../av-shield", features = ["testkit"] }

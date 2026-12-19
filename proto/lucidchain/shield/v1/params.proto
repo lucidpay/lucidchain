@@ -6,8 +6,30 @@ import "gogoproto/gogo.proto";
 
 option go_package = "github.com/lucidpay/lucidchain/x/shield/types";
 
+// Asset maps a bank denom to the field element the proof carries as its public `asset`.
+// The mapping is append-only (see MsgUpdateParams): changing it would strand shielded value.
+message Asset {
+  option (gogoproto.equal) = true;
+  
+  string denom    = 1;
+  uint32 asset_id = 2; // 1 <= asset_id < BabyBear modulus, unique
+}
+
 // Params defines the parameters for the module.
 message Params {
   option (amino.name) = "lucidchain/x/shield/Params";
   option (gogoproto.equal) = true;
+
+  // assets is the allowlist of shieldable denoms. Append-only.
+  repeated Asset assets = 1 [
+    (gogoproto.nullable) = false,
+    (amino.dont_omitempty) = true
+  ];
+  // anchor_window is how many recent block-end tree roots a proof may use as its anchor.
+  uint32 anchor_window = 2;
+  // verify_gas is charged up front, before the proof is verified. Verification cost is constant
+  // because the proof shape is fixed.
+  uint64 verify_gas = 3;
+  // append_gas is charged per appended leaf (32 Poseidon2 permutations in Go).
+  uint64 append_gas = 4;
 }

@@ -1,0 +1,13 @@
+syntax = "proto3";
+package lucidchain.shield.v1;
+
+option go_package = "github.com/lucidpay/lucidchain/x/shield/types";
+
+// TreeState is the note-commitment tree's whole consensus state: the leaf count, the frontier
+// (per level, the last left sibling still waiting for its right neighbour) and the current root.
+// Every digest is 32 bytes: 8 canonical BabyBear elements, u32 little-endian.
+message TreeState {
+  uint64         next   = 1; // number of leaves
+  repeated bytes filled = 2; // exactly 32 entries (TREE_DEPTH)
+  bytes          root   = 3;
+}

@@ -52,6 +52,7 @@ import (
 	proofstypes "github.com/lucidpay/lucidchain/x/proofs/types"
 	proofsverifiers "github.com/lucidpay/lucidchain/x/proofs/verifiers"
 	shieldmodulekeeper "github.com/lucidpay/lucidchain/x/shield/keeper"
+	shieldtypes "github.com/lucidpay/lucidchain/x/shield/types"
 	sidechainmodulekeeper "github.com/lucidpay/lucidchain/x/sidechain/keeper"
 )
 
@@ -122,11 +123,13 @@ func init() {
 
 // AppConfig returns the app config used by a running node (start, export, tests
 // that execute transactions). It includes the WASM-backed PQ verifier.
-func AppConfig() depinject.Config { return appConfigWith(ProvideProofVerifiers) }
+func AppConfig() depinject.Config { return appConfigWith(ProvideProofVerifiers, ProvideShieldVerifier) }
 
 // CLIAppConfig is for root.go only: same modules, no wasm runtime. Never use it
 // for anything that executes transactions.
-func CLIAppConfig() depinject.Config { return appConfigWith(ProvideProofVerifiersCLI) }
+func CLIAppConfig() depinject.Config {
+	return appConfigWith(ProvideProofVerifiersCLI, ProvideShieldVerifierCLI)
+}
 
 // ProvideProofVerifiersCLI never verifies anything; autocli only needs the
 // dependency graph to build.
@@ -134,7 +137,7 @@ func ProvideProofVerifiersCLI() map[string]proofstypes.ProofVerifier {
 	return proofsverifiers.Default()
 }
 
-func appConfigWith(provider any) depinject.Config {
+func appConfigWith(providers ...any) depinject.Config {
 	return depinject.Configs(
 		appConfig,
 		depinject.Supply(
@@ -143,7 +146,7 @@ func appConfigWith(provider any) depinject.Config {
 				genutiltypes.ModuleName: genutil.NewAppModuleBasic(genutiltypes.DefaultMessageValidator),
 			},
 		),
-		depinject.Provide(provider),
+		depinject.Provide(providers...),
 	)
 }
 
@@ -171,6 +174,36 @@ func ProvideProofVerifiers() (map[string]proofstypes.ProofVerifier, error) {
 	closersMu.Unlock()
 	return m, nil
 }
+
+// ProvideShieldVerifier builds the wasm-backed shield verifier. Like ProvideProofVerifiers it is
+// exported (depinject rejects unexported providers) and an error stops the node from starting:
+// the embedded guest must be the pinned build and pass its known-answer self-check.
+// It runs its own wasm runtime and image, separate from x/proofs'.
+func ProvideShieldVerifier() (shieldtypes.Verifier, error) {
+	v, closeFn, err := proofsverifiers.DefaultShieldPQ(context.Background(), proofsverifiers.ShieldPQConfig{
+		MaxInstances: 4,
+		Timeout:      10 * time.Second, // PLACEHOLDER: measure a shield proof on your slowest validator, then keep this a large multiple
+		MemoryPages:  256,              // 16 MiB; PLACEHOLDER: measure the shield guest (100 FRI queries, larger proof than av-zone)
+	})
+	if err != nil {
+		return nil, err
+	}
+	closersMu.Lock()
+	closers = append(closers, closeFn)
+	closersMu.Unlock()
+	return v, nil
+}
+
+// cliShieldVerifier never verifies anything; autocli only needs the dependency graph to build.
+type cliShieldVerifier struct{}
+
+func (cliShieldVerifier) VKID() [32]byte { return proofsverifiers.PQShieldVKID }
+func (cliShieldVerifier) Verify([]uint32, []byte) error {
+	return errors.New("shield verification is unavailable in CLI mode")
+}
+
+// ProvideShieldVerifierCLI is the CLIAppConfig counterpart of ProvideShieldVerifier.
+func ProvideShieldVerifierCLI() shieldtypes.Verifier { return cliShieldVerifier{} }
 
 // New returns a reference to an initialized App.
 func New(

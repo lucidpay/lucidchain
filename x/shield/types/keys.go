@@ -1,6 +1,10 @@
 package types
 
-import "cosmossdk.io/collections"
+import (
+	"cosmossdk.io/collections"
+	sdk "github.com/cosmos/cosmos-sdk/types"
+	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
+)
 
 const (
 	// ModuleName defines the module name
@@ -15,5 +19,16 @@ const (
 	GovModuleName = "gov"
 )
 
-// ParamsKey is the prefix to retrieve all Params
-var ParamsKey = collections.NewPrefix("p_shield")
+// Store prefixes. No prefix is a prefix of another.
+var (
+	ParamsKey      = collections.NewPrefix("p_shield")
+	TreeKey        = collections.NewPrefix("tree")
+	AnchorRootsKey = collections.NewPrefix("anchor_root") // seq  -> root
+	AnchorIndexKey = collections.NewPrefix("anchor_idx")  // root -> seq
+	AnchorSeqKey   = collections.NewPrefix("anchor_seq")
+	NullifiersKey  = collections.NewPrefix("nf")
+	PoolKey        = collections.NewPrefix("pool")
+)
+
+// ModuleAddress is the escrow account: it holds every shielded coin.
+func ModuleAddress() sdk.AccAddress { return authtypes.NewModuleAddress(ModuleName) }

@@ -1,0 +1,4 @@
+# written by rust_reference/pq-shield-guest/examples/gen_fixtures.rs
+proof_*.bin
+pub_*.bin
+vkid.bin

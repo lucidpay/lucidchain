@@ -31,6 +31,7 @@ type WasmTransport struct {
 	compiled wazero.CompiledModule
 	timeout  time.Duration // execution only, per call
 	slots    chan struct{} // bounds concurrent instances (and so memory)
+	maxPub   int           // largest public-input block this guest accepts, in bytes (0: the zone default)
 	closed   atomic.Bool
 }
 
@@ -39,11 +40,21 @@ var _ PQTransport = (*WasmTransport)(nil)
 // NewWasmTransport compiles the embedded guest. memoryPages caps guest memory
 // (64 KiB per page); timeout bounds one execution, not the wait for a slot.
 func NewWasmTransport(ctx context.Context, maxInstances int, timeout time.Duration, memoryPages uint32) (*WasmTransport, error) {
-	if maxInstances < 1 || timeout <= 0 || memoryPages < 1 {
-		return nil, errors.New("maxInstances, timeout and memoryPages must be positive")
-	}
 	if err := CheckWasmPin(); err != nil {
 		return nil, err
+	}
+	return newWasmTransportFor(ctx, pqVerifierWasm, PQWasmPinnedImage, wireMaxPublicInputBytes, maxInstances, timeout, memoryPages)
+}
+
+// newWasmTransportFor is the one construction path for every guest image (zone, shield). It verifies
+// sha256(image) == pin itself, so no caller can skip the pin, and checks the import/export shape of
+// the compiled module. maxPub is the largest public-input block the guest accepts.
+func newWasmTransportFor(ctx context.Context, image []byte, pin [32]byte, maxPub int, maxInstances int, timeout time.Duration, memoryPages uint32) (*WasmTransport, error) {
+	if maxInstances < 1 || timeout <= 0 || memoryPages < 1 || maxPub < 4 {
+		return nil, errors.New("maxInstances, timeout, memoryPages and maxPub must be positive")
+	}
+	if got := sha256.Sum256(image); got != pin {
+		return nil, fmt.Errorf("guest image has sha256 %x, pinned %x", got, pin)
 	}
 	// The interpreter is deterministic but orders of magnitude slower; a node on
 	// it would fault on real proofs. Refuse instead of limping.
@@ -62,7 +73,7 @@ func NewWasmTransport(ctx context.Context, maxInstances int, timeout time.Durati
 		return nil, fmt.Errorf("register guest shims: %w", err)
 	}
 
-	compiled, err := rt.CompileModule(ctx, pqVerifierWasm)
+	compiled, err := rt.CompileModule(ctx, image)
 	if err != nil {
 		_ = rt.Close(ctx)
 		return nil, fmt.Errorf("compile verifier: %w", err)
@@ -73,7 +84,7 @@ func NewWasmTransport(ctx context.Context, maxInstances int, timeout time.Durati
 	}
 	return &WasmTransport{
 		rt: rt, compiled: compiled, timeout: timeout,
-		slots: make(chan struct{}, maxInstances),
+		slots: make(chan struct{}, maxInstances), maxPub: maxPub,
 	}, nil
 }
 
@@ -134,8 +145,12 @@ func sameTypes(a, b []api.ValueType) bool {
 
 // Verify implements PQTransport. Every error is an infrastructure fault.
 func (t *WasmTransport) Verify(req PQRequest) (PQResponse, error) {
-	if len(req.PublicInputs) > wireMaxPublicInputBytes {
-		return PQResponse{}, fmt.Errorf("public inputs are %d bytes, wire limit is %d", len(req.PublicInputs), wireMaxPublicInputBytes)
+	maxPub := t.maxPub
+	if maxPub == 0 {
+		maxPub = wireMaxPublicInputBytes
+	}
+	if len(req.PublicInputs) > maxPub {
+		return PQResponse{}, fmt.Errorf("public inputs are %d bytes, wire limit is %d", len(req.PublicInputs), maxPub)
 	}
 	if len(req.Proof) > PQWireMaxProofBytes {
 		return PQResponse{}, fmt.Errorf("proof is %d bytes, wire limit is %d", len(req.Proof), PQWireMaxProofBytes)
