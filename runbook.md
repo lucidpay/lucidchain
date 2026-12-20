@@ -1146,10 +1146,227 @@ lucidchaind query sidechain sidechain hospitality-platform-01
 
 
 
-### x402
+# Using shielded wallets
+
+Building the env 
+
+```bash
+cat << 'EOF' > ~/tmp_workarea/shield_env.sh
+# shield_env.sh: variables and helpers for the x/shield test runbook.
+# Usage: source ~/tmp_workarea/shield_env.sh   (first line of every runbook step)
+
+# ---- paths and settings ----
+REPO=~/go/src/github.com/lucidpay/lucidchain
+WORK=~/tmp_workarea
+SW=$REPO/cmd/shieldwallet/shieldwallet
+PROVER=$REPO/cmd/shieldwallet/av-shield-prover
+SEED=~/.shieldwallet/seed.hex
+KEY=shieldtest
+DENOM=uxlcd
+ASSET_ID=1
+GAS=10000000
+TXFEE=250000uxlcd      # must be >= GAS x minimum-gas-prices
+
+# ---- helpers ----
+
+# usage: shield_vars; refreshes the values that change between deposits (CHAIN, SUB, ANCHOR)
+shield_vars() {
+  CHAIN=$(lucidchaind status | jq -r '.node_info.network')
+  SUB=$(lucidchaind keys show $KEY -a)
+  ANCHOR=$(lucidchaind q shield tree-state -o json | jq -r '.tree.root')
+  echo "chain=$CHAIN submitter=$SUB"
+}
+
+# usage: shield_height; the node must keep producing blocks
+shield_height() { lucidchaind status | jq -r '.sync_info.latest_block_height'; }
+
+# usage: shield_bcast <signed.json>; broadcasts, waits a block, prints both results
+shield_bcast() {
+  local out h
+  out=$(lucidchaind tx broadcast "$1" -o json)
+  echo "$out" | jq -r '"check_tx code=\(.code) \(.raw_log)"'
+  h=$(echo "$out" | jq -r '.txhash')
+  [ -n "$h" ] && [ "$h" != "null" ] || { echo "no txhash returned"; return 1; }
+  echo "txhash $h"; sleep 7        # adjust to your block time
+  shield_check "$h"
+}
+
+# usage: shield_check <txhash>; needs no local tx files, everything comes from the chain
+shield_check() {
+  local h=$1 f nf n chain
+  [ -n "$h" ] || { echo "usage: shield_check <txhash>"; return 1; }
+  f=$WORK/out/tx_$h.json
+  lucidchaind q tx "$h" -o json > "$f" 2>/dev/null || { echo "tx $h not found yet (not in a block?)"; return 1; }
+  cp "$f" $WORK/out/last_tx.json
+  jq -r '"deliver_tx code=\(.code) gas_used=\(.gas_used)/\(.gas_wanted)\n\(.raw_log)"' "$f"
+  [ "$(jq -r '.code' "$f")" = "0" ] || { echo "tx failed: no events to read"; return 0; }
+  chain=$(lucidchaind status | jq -r '.node_info.network')
+  $SW scan --seed-file $SEED --chain-id "$chain" --denom $DENOM --asset-id $ASSET_ID --tx-json "$f"
+  for n in nullifier_0 nullifier_1; do
+    nf=$(jq -r --arg k "$n" '[.events[] | select(.type=="shield_transfer") | .attributes[] | select(.key==$k) | .value][0] // empty' "$f")
+    if [ -n "$nf" ]; then echo "$n=$nf"; lucidchaind q shield nullifier --nullifier "$nf"
+    else echo "$n: not in this tx's events"; fi
+  done
+  echo "tree next: $(lucidchaind q shield tree-state -o json | jq -r '.tree.next')"
+  lucidchaind q shield pool --denom $DENOM
+  lucidchaind q bank balances $(lucidchaind keys show $KEY -a) -o json | jq -c '.balances'
+}
+EOF
+
+bash -n ~/tmp_workarea/shield_env.sh && echo "syntax ok"
+source ~/tmp_workarea/shield_env.sh && type shield_check | head -1
+```
+
+### Step 0: Preflight (run first, every time)
+
+```bash
+source ~/tmp_workarea/shield_env.sh
+for f in "$SW" "$PROVER" "$SEED"; do [ -e "$f" ] && echo "ok   $f" || echo "MISSING $f"; done
+echo "height: $(shield_height)"                       # must be a number that rises
+lucidchaind q shield params | head -8                  # module is up, asset registered
+lucidchaind q bank balances $(lucidchaind keys show $KEY -a) -o json | jq -c '.balances'   # need >= 5.5M uxlcd
+```
+
+### Step 1: Deposit (shield 5,000,000)
+
+```bash
+source ~/tmp_workarea/shield_env.sh
+shield_vars                                            # sets CHAIN, SUB, ANCHOR
+STAMP=$(date +%Y%m%d_%H%M%S)
+DEP=$WORK/json/deposit_$STAMP.json                     # one file per deposit, never overwritten
+
+$SW deposit --seed-file $SEED \
+  --chain-id "$CHAIN" --denom $DENOM --asset-id $ASSET_ID \
+  --submitter "$SUB" --amount 5000000 --shield-fee 10 \
+  --anchor "$ANCHOR" --tx-fee $TXFEE --gas $GAS \
+  --prover $PROVER --out $DEP --note-out $WORK/out/note_$STAMP.json
+
+lucidchaind tx sign $DEP --from $KEY --chain-id "$CHAIN" --output-document $WORK/json/signed_$STAMP.json
+shield_bcast $WORK/json/signed_$STAMP.json
+echo $DEP > $WORK/json/last_deposit_path               # remembered for the replay test
+```
+
+### Step 2: Re-check any transaction by hash
+
+```bash
+source ~/tmp_workarea/shield_env.sh
+shield_check <tx_id>   # paste the real 64-char hash
+```
+
+### Step 3: Test, replay (double spend)
+
+It reuses the last deposit's message, so its nullifiers are already spent.
+
+```bash
+source ~/tmp_workarea/shield_env.sh
+if [ ! -s "$(cat $WORK/json/last_deposit_path 2>/dev/null)" ]; then
+  echo "No previous deposit recorded: run Step 1 first"
+else
+  CHAIN=$(lucidchaind status | jq -r '.node_info.network')
+  TREE0=$(lucidchaind q shield tree-state -o json | jq -r '.tree.next')
+  lucidchaind tx sign "$(cat $WORK/json/last_deposit_path)" --from $KEY --chain-id "$CHAIN" \
+    --output-document $WORK/json/replay.json
+  shield_bcast $WORK/json/replay.json
+  echo "tree next: before=$TREE0 after=$(lucidchaind q shield tree-state -o json | jq -r '.tree.next')"
+fi
+```
+Expect deliver_tx code=1104, "nullifier already spent"
+
+### Step 4: Fresh unsent deposit (needed by tests 5 and 6)
+
+Never broadcast this file as it is. Steps 5 and 6 tamper with copies of it, so the nullifiers stay fresh and the verifier does the work.
+
+```bash
+source ~/tmp_workarea/shield_env.sh
+shield_vars
+rm -f $WORK/json/tx2.json
+
+$SW deposit --seed-file $SEED --chain-id "$CHAIN" --denom $DENOM --asset-id $ASSET_ID \
+  --submitter "$SUB" --amount 5000000 --shield-fee 10 --anchor "$ANCHOR" \
+  --tx-fee $TXFEE --gas $GAS --prover $PROVER \
+  --out $WORK/json/tx2.json --note-out $WORK/out/note2.json
+
+if [ -s $WORK/json/tx2.json ]; then
+  echo "built tx2.json ($(stat -c %s $WORK/json/tx2.json) bytes); height $(shield_height)"
+else
+  echo "FAILED: tx2.json was not created, see the error above"
+fi
+```
+
+Expect a size of about 490 KB.
+
+### Step 5: Test, one flipped ciphertext character
+
+```bash
+source ~/tmp_workarea/shield_env.sh
+if [ ! -s $WORK/json/tx2.json ]; then
+  echo "tx2.json is missing: run Step 4 first"
+else
+  CHAIN=$(lucidchaind status | jq -r '.node_info.network')
+  TREE0=$(lucidchaind q shield tree-state -o json | jq -r '.tree.next')
+
+  jq '.body.messages[0].ciphertexts[1] |= (.[0:100] + (if .[100:101]=="A" then "B" else "A" end) + .[101:])' \
+    $WORK/json/tx2.json > $WORK/json/tx2_bad.json
+  if lucidchaind tx sign $WORK/json/tx2_bad.json --from $KEY --chain-id "$CHAIN" \
+       --output-document $WORK/json/bad.json && [ -s $WORK/json/bad.json ]; then
+    shield_bcast $WORK/json/bad.json
+    echo "height: $(shield_height)"; sleep 6; echo "height: $(shield_height)"      # must rise
+    echo "tree next: before=$TREE0 after=$(lucidchaind q shield tree-state -o json | jq -r '.tree.next')"
+  else
+    echo "FAILED to sign tx2_bad.json: nothing was sent"
+  fi
+fi
+```
+Expect deliver_tx code 1105 with "shield proof is invalid: shield proof rejected"
+
+### Step 6: Test, garbage proof (the node-halt check)
+
+```bash
+source ~/tmp_workarea/shield_env.sh
+if [ ! -s $WORK/json/tx2.json ]; then
+  echo "tx2.json is missing: run Step 4 first"
+else
+  CHAIN=$(lucidchaind status | jq -r '.node_info.network')
+  TREE0=$(lucidchaind q shield tree-state -o json | jq -r '.tree.next')
+
+  # the proof goes through a file (--rawfile), never an argument: 533 KB exceeds the OS argument limit
+  head -c 400000 /dev/urandom | base64 -w0 > $WORK/json/badproof.b64
+  jq --rawfile p $WORK/json/badproof.b64 '.body.messages[0].proof = $p' \
+    $WORK/json/tx2.json > $WORK/json/tx2_garbage.json
+  echo "garbage tx: $(stat -c %s $WORK/json/tx2_garbage.json) bytes"           # about 540000; 0 means jq failed
+
+  if [ -s $WORK/json/tx2_garbage.json ] && lucidchaind tx sign $WORK/json/tx2_garbage.json \
+       --from $KEY --chain-id "$CHAIN" --output-document $WORK/json/garbage.json \
+       && [ -s $WORK/json/garbage.json ]; then
+    shield_bcast $WORK/json/garbage.json
+    echo "height: $(shield_height)"; sleep 6; echo "height: $(shield_height)"      # must rise
+    echo "tree next: before=$TREE0 after=$(lucidchaind q shield tree-state -o json | jq -r '.tree.next')"
+  else
+    echo "FAILED to build or sign the garbage tx: nothing was sent"
+  fi
+fi
+```
+Expect deliver_tx with code 1105, and the message should say "malformed" instead of "invalid"
+
+### Step 7: Final consistency check (run after any sequence of the above)
+
+```bash
+source ~/tmp_workarea/shield_env.sh
+lucidchaind q shield pool --denom $DENOM                # pool == escrow, always
+lucidchaind q shield tree-state -o json | jq -r '.tree.next'        # even number; +2 per successful deposit
+lucidchaind q bank balances $(lucidchaind keys show $KEY -a) -o json | jq -c '.balances'
+```
+
+### Step 8: Cleanup (optional)
+
+```bash
+rm -f ~/tmp_workarea/json/{tx2,tx2_bad,tx2_garbage,bad,garbage,replay}.json
+```
+
+# x402
 
 
-## How to use the x402 faciliatator
+### How to use the x402 faciliatator
 
 Run the facilitator
 
@@ -1204,7 +1421,7 @@ DENOM=uxlcd ./tools/x402/x402-negative-pq.sh
 ```
 
 
-### Clean up
+# Clean up
 
 ```bash
 shred -u /tmp/trip.txt $OUT/trip.txt   # holds the private salt

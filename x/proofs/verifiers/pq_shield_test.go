@@ -2,8 +2,11 @@ package verifiers
 
 import (
 	"bytes"
+	"context"
+	"encoding/binary"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/lucidpay/lucidchain/x/proofs/types"
 	"github.com/lucidpay/lucidchain/x/shield/zk"
@@ -166,5 +169,24 @@ func TestShieldWireLimitsAreIndependentOfZone(t *testing.T) {
 	// the zone transport default is unchanged when maxPub is unset
 	if (&WasmTransport{}).maxPub != 0 {
 		t.Fatal("zero value must keep the zone default")
+	}
+}
+
+func BenchmarkShieldVerify(b *testing.B) {
+	v, closeFn, err := DefaultShieldPQ(context.Background(), ShieldPQConfig{MaxInstances: 1, Timeout: 30 * time.Second, MemoryPages: 256})
+	if err != nil {
+		b.Fatal(err)
+	}
+	defer closeFn()
+	ka := ShieldKnownAnswers()[0]
+	vals := make([]uint32, 0, ShieldNumPublicValues)
+	for i := 4; i+4 <= len(ka.Pub); i += 4 { // skip the 4-byte count header
+		vals = append(vals, binary.LittleEndian.Uint32(ka.Pub[i:]))
+	}
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		if err := v.Verify(vals, ka.Proof); err != nil {
+			b.Fatal(err)
+		}
 	}
 }
