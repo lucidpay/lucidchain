@@ -82,7 +82,7 @@ var (
 		{Account: checkpointmoduletypes.ModuleName},
 		{Account: proofsmoduletypes.ModuleName},
 		{Account: sidechainmoduletypes.ModuleName, Permissions: []string{authtypes.Burner}},
-		{Account: shieldmoduletypes.ModuleName, Permissions: []string{authtypes.Burner}}}
+		{Account: shieldmoduletypes.ModuleName, Permissions: []string{}}}
 
 	// application configuration (used by depinject)
 	appConfig = appconfig.Compose(&appv1alpha1.Config{
