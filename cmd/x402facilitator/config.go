@@ -47,6 +47,9 @@ type Config struct {
 
 	TLSCertFile string `json:"tlsCertFile"`
 	TLSKeyFile  string `json:"tlsKeyFile"`
+
+	// Accepted flows: "send", "unshield". Default ["send"].
+	Flows []string `json:"flows"`
 }
 
 // Resolved is the validated, parsed form of Config.
@@ -64,6 +67,7 @@ type Resolved struct {
 	ConfirmTimeout  time.Duration
 	TLSCertFile     string
 	TLSKeyFile      string
+	Flows           map[string]bool
 }
 
 // maxUnorderedWindow is the SDK's default maximum unordered-tx timeout. If you
@@ -192,6 +196,21 @@ func (c Config) Resolve(token string) (Resolved, []string, error) {
 		if r.TLSCertFile == "" {
 			warns = append(warns, "non-loopback listener without TLS: terminate TLS in front of it")
 		}
+	}
+
+	flows := c.Flows
+	if len(flows) == 0 {
+		flows = []string{"send"}
+	}
+	r.Flows = map[string]bool{}
+	for _, f := range flows {
+		if f != "send" && f != "unshield" {
+			bad("flows entry %q must be send or unshield", f)
+		}
+		r.Flows[f] = true
+	}
+	if r.Flows["unshield"] && token == "" {
+		bad("the unshield flow accepts uploads: set X402_FACILITATOR_TOKEN")
 	}
 
 	if len(errs) > 0 {

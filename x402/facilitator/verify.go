@@ -32,6 +32,8 @@ const (
 	ReasonSimulationFailed     = "simulation_failed"
 	ReasonInternal             = "internal_error"
 	ReasonAlreadySettled       = "already_settled"
+	ReasonUnsupportedFlow      = "unsupported_flow"
+	ReasonUnknownReference     = "unknown_reference"
 )
 
 // Size bounds. Every attacker-controlled size or number is bounded before it is
@@ -84,6 +86,9 @@ type Policy struct {
 	SponsorAddr string
 	// MinFeeBalance is added to the amount when the payer pays fees.
 	MinFeeBalance *big.Int
+
+	// Flows lists the accepted flows. Empty means "send" only.
+	Flows map[string]bool
 }
 
 // TxLookup finds a transaction by hash. A Broadcaster satisfies it.
@@ -104,6 +109,9 @@ type Verifier struct {
 	// replayed or already-settled unordered tx still simulates fine. Set it in
 	// production.
 	Lookup TxLookup
+
+	// Blobs resolves "reference" payloads. Nil disables that transport.
+	Blobs *BlobStore
 }
 
 func (v *Verifier) now() time.Time {
@@ -135,15 +143,10 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 		return nil, invalid(reason)
 	}
 
-	// 2. Transport: only inline is implemented.
-	if pp.Payload.Transport != TransportInline || pp.Payload.Tx == "" {
-		return nil, invalid(ReasonUnsupportedTransport)
-	}
-
-	// 3. Decode.
-	raw, ok := decodeTxPayload(pp.Payload.Tx)
-	if !ok {
-		return nil, invalid(ReasonMalformedPayload)
+	// 2-3. Transport and decode.
+	raw, reason := v.payloadBytes(pp)
+	if reason != "" {
+		return nil, invalid(reason)
 	}
 	tx, err := v.Parser.Parse(raw)
 	if err != nil || tx == nil {
@@ -216,6 +219,9 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 		return nil, invalid(ReasonInternal)
 	}
 	need := new(big.Int).Set(want)
+	if flowOf(pr) == FlowUnshield {
+		need.SetInt64(0) // paid from the shielded pool; the signer only owes the tx fee
+	}
 	if v.Policy.SponsorAddr == "" && v.Policy.MinFeeBalance != nil {
 		need.Add(need, v.Policy.MinFeeBalance)
 	}
@@ -275,8 +281,15 @@ func (v *Verifier) checkParams(pr PaymentRequirements, pp PaymentPayload) string
 // the required recipient and amount, and uses an allowed key type. It returns
 // the parsed required amount and a reason code, or "".
 func (v *Verifier) checkTxMatches(pr PaymentRequirements, pp PaymentPayload, tx *ParsedTx) (*big.Int, string) {
-	// 4. Exactly one MsgSend, one signer, and nothing else.
-	if tx.MsgCount != 1 || tx.MsgTypeURL != MsgSendTypeURL || tx.SignerCount != 1 {
+	// 4. Exactly one message of the flow's type, one signer, and nothing else.
+	flow, msgType := flowOf(pr), MsgSendTypeURL
+	if !v.flowAllowed(flow) {
+		return nil, ReasonUnsupportedFlow
+	}
+	if flow == FlowUnshield {
+		msgType = MsgShieldedTypeURL
+	}
+	if tx.MsgCount != 1 || tx.MsgTypeURL != msgType || tx.SignerCount != 1 || tx.PublicIn != 0 {
 		return nil, ReasonUnexpectedMessages
 	}
 	if tx.From != tx.Signer {
@@ -330,13 +343,41 @@ func (v *Verifier) bindingReason(req VerifyRequest, tx *ParsedTx) string {
 	if reason := v.checkParams(pr, pp); reason != "" {
 		return reason
 	}
-	if pp.Payload.Transport != TransportInline || pp.Payload.Tx == "" {
-		return ReasonUnsupportedTransport
-	}
 	if _, reason := v.checkTxMatches(pr, pp, tx); reason != "" {
 		return reason
 	}
 	return v.checkMemo(pr, tx)
+}
+
+func flowOf(pr PaymentRequirements) string {
+	if pr.Extra.Flow == "" {
+		return FlowSend
+	}
+	return pr.Extra.Flow
+}
+
+func (v *Verifier) flowAllowed(flow string) bool {
+	if len(v.Policy.Flows) == 0 {
+		return flow == FlowSend
+	}
+	return (flow == FlowSend || flow == FlowUnshield) && v.Policy.Flows[flow]
+}
+
+// payloadBytes returns the signed tx a payload carries or refers to, or a reason code.
+func (v *Verifier) payloadBytes(pp PaymentPayload) ([]byte, string) {
+	switch {
+	case pp.Payload.Transport == TransportInline && pp.Payload.Tx != "":
+		if raw, ok := decodeTxPayload(pp.Payload.Tx); ok {
+			return raw, ""
+		}
+		return nil, ReasonMalformedPayload
+	case pp.Payload.Transport == TransportReference && pp.Payload.Ref != "" && v.Blobs != nil:
+		if raw, ok := v.Blobs.Get(pp.Payload.Ref); ok {
+			return raw, ""
+		}
+		return nil, ReasonUnknownReference
+	}
+	return nil, ReasonUnsupportedTransport
 }
 
 func contains(list []string, s string) bool {

@@ -13,5 +13,6 @@
   "sponsorAddr": "",
   "grpcAddr": "localhost:9090",
   "pollInterval": "500ms",
-  "confirmTimeout": "15s"
+  "confirmTimeout": "15s",
+  "flows": ["send", "unshield"]
 }

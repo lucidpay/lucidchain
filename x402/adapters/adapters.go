@@ -31,6 +31,7 @@ import (
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	txsigning "github.com/cosmos/cosmos-sdk/x/tx/signing"
 
+	shieldtypes "github.com/lucidpay/lucidchain/x/shield/types"
 	"github.com/lucidpay/lucidchain/x402/facilitator"
 )
 
@@ -115,6 +116,11 @@ func (p *SDKTxParser) Parse(raw []byte) (res *facilitator.ParsedTx, err error) {
 	// verifier must still reject MsgCount != 1.
 	if len(msgs) > 0 {
 		out.MsgTypeURL = sdk.MsgTypeURL(msgs[0])
+		if st, ok := msgs[0].(*shieldtypes.MsgShieldedTransfer); ok {
+			out.From, out.To, out.Denom = st.Submitter, st.Recipient, st.Denom
+			out.Amount = new(big.Int).SetUint64(st.VPubOut)
+			out.PublicIn = st.VPubIn
+		}
 		if send, ok := msgs[0].(*banktypes.MsgSend); ok {
 			out.From, out.To = send.FromAddress, send.ToAddress
 			// Multi-coin sends: leave Denom/Amount unset so the verifier rejects.

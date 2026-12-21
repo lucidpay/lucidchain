@@ -16,6 +16,8 @@ import (
 	authtypes "github.com/cosmos/cosmos-sdk/x/auth/types"
 	banktypes "github.com/cosmos/cosmos-sdk/x/bank/types"
 	"github.com/cosmos/cosmos-sdk/x/tx/signing"
+
+	shieldtypes "github.com/lucidpay/lucidchain/x/shield/types"
 )
 
 // encoding is the minimum the SDK adapters need to decode and verify payment
@@ -30,9 +32,8 @@ type encoding struct {
 // newEncoding builds the registry and TxConfig for a chain with the given
 // account bech32 prefix (e.g. "cosmos").
 //
-// Only bank MsgSend is ever accepted as a payment, so only the SDK's standard
-// interfaces (crypto key types including ML-DSA-65, auth accounts, bank) are
-// registered.
+// A payment is a bank MsgSend or a shield MsgShieldedTransfer, so only those and
+// the SDK's standard interfaces (key types including ML-DSA-65, auth) are registered.
 func newEncoding(prefix string) (*encoding, error) {
 	if prefix == "" {
 		return nil, fmt.Errorf("bech32 prefix required")
@@ -50,6 +51,7 @@ func newEncoding(prefix string) (*encoding, error) {
 	std.RegisterInterfaces(reg)
 	authtypes.RegisterInterfaces(reg)
 	banktypes.RegisterInterfaces(reg)
+	shieldtypes.RegisterInterfaces(reg)
 
 	txConfig, err := authtx.NewTxConfigWithOptions(codec.NewProtoCodec(reg), authtx.ConfigOptions{
 		EnabledSignModes: authtx.DefaultSignModes,

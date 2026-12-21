@@ -106,9 +106,9 @@ func (s *Settler) Settle(ctx context.Context, req SettleRequest) SettleResponse 
 	}
 
 	// Cheap decode first so we can claim before doing any chain work.
-	raw, ok := decodeTxPayload(req.PaymentPayload.Payload.Tx)
-	if !ok {
-		return fail(ReasonMalformedPayload, "")
+	raw, reason := s.Verifier.payloadBytes(req.PaymentPayload)
+	if reason != "" {
+		return fail(reason, "")
 	}
 	tx, err := s.Verifier.Parser.Parse(raw)
 	if err != nil || tx == nil {

@@ -24,6 +24,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/supported", s.handleSupported)
 	mux.HandleFunc("/verify", s.handleVerify)
 	mux.HandleFunc("/settle", s.handleSettle)
+	if b := s.Verifier.Blobs; b != nil {
+		mux.HandleFunc("/upload", b.handleUpload)
+	}
 	return mux
 }
 
@@ -44,17 +47,21 @@ func (s *Server) handleSupported(w http.ResponseWriter, r *http.Request) {
 	if p.SponsorAddr != "" {
 		feeMode = "sponsored"
 	}
-	writeJSON(w, http.StatusOK, SupportedResponse{Kinds: []SupportedKind{{
-		X402Version: X402Version,
-		Scheme:      SchemeExact,
-		Network:     p.Network,
-		Extra: RequirementsExtra{
-			Flow:       FlowSend,
-			KeyTypes:   types,
-			Transports: []string{TransportInline},
-			FeeMode:    feeMode,
-		},
-	}}})
+	var kinds []SupportedKind
+	for _, flow := range []string{FlowSend, FlowUnshield} {
+		if !s.Verifier.flowAllowed(flow) {
+			continue
+		}
+		transport := TransportInline
+		if flow == FlowUnshield {
+			transport = TransportReference
+		}
+		kinds = append(kinds, SupportedKind{
+			X402Version: X402Version, Scheme: SchemeExact, Network: p.Network,
+			Extra: RequirementsExtra{Flow: flow, KeyTypes: types, Transports: []string{transport}, FeeMode: feeMode},
+		})
+	}
+	writeJSON(w, http.StatusOK, SupportedResponse{Kinds: kinds})
 }
 
 func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {

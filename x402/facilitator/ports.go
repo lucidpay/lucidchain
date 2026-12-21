@@ -14,11 +14,14 @@ type ParsedTx struct {
 	MsgCount   int
 	MsgTypeURL string // type URL of the first message
 
-	// Fields of the single MsgSend (valid when MsgTypeURL == MsgSendTypeURL).
+	// Fields of the single MsgSend, or of MsgShieldedTransfer, where From is the
+	// submitter, To the recipient and Amount is v_pub_out.
 	From   string
 	To     string
 	Denom  string
 	Amount *big.Int
+	// PublicIn is v_pub_in of a MsgShieldedTransfer (0 for MsgSend).
+	PublicIn uint64
 
 	Signer        string // bech32 address of the (first) signer
 	SignerKeyType string // pubkey type URL, e.g. "/cosmos.crypto.secp256k1.PubKey"

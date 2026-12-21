@@ -17,12 +17,14 @@ const X402Version = 2
 const (
 	SchemeExact = "exact"
 
-	FlowSend = "send" // payer signs a single bank MsgSend
+	FlowSend     = "send"     // payer signs a single bank MsgSend
+	FlowUnshield = "unshield" // payer spends shielded notes to a transparent payTo
 
 	TransportInline    = "inline"    // full signed tx inside the payment header
-	TransportReference = "reference" // short reference, tx uploaded separately (not implemented)
+	TransportReference = "reference" // short reference, tx uploaded to /upload
 
-	MsgSendTypeURL = "/cosmos.bank.v1beta1.MsgSend"
+	MsgSendTypeURL     = "/cosmos.bank.v1beta1.MsgSend"
+	MsgShieldedTypeURL = "/lucidchain.shield.v1.MsgShieldedTransfer"
 )
 
 // PaymentRequirements is what the resource server advertises in its 402 response.
@@ -38,7 +40,7 @@ type PaymentRequirements struct {
 
 // RequirementsExtra carries the Cosmos-specific scheme parameters.
 type RequirementsExtra struct {
-	Flow       string   `json:"flow"`                 // "send"
+	Flow       string   `json:"flow"`                 // "send" | "unshield"
 	KeyTypes   []string `json:"keyTypes,omitempty"`   // accepted pubkey type URLs
 	Transports []string `json:"transports,omitempty"` // accepted payload transports
 	FeeMode    string   `json:"feeMode,omitempty"`    // "payer" | "sponsored"
