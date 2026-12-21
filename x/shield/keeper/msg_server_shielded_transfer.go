@@ -3,14 +3,12 @@ package keeper
 import (
 	"context"
 	"encoding/hex"
-	"errors"
 	"strconv"
 
 	errorsmod "cosmossdk.io/errors"
 	"cosmossdk.io/math"
 	sdk "github.com/cosmos/cosmos-sdk/types"
 
-	prooftypes "github.com/lucidpay/lucidchain/x/proofs/types"
 	"github.com/lucidpay/lucidchain/x/shield/types"
 	"github.com/lucidpay/lucidchain/x/shield/zk"
 )
@@ -19,7 +17,7 @@ import (
 //
 // Order matters: every cheap deterministic rejection comes before the proof is touched, gas is
 // charged before verification, and nothing is written until the proof has verified. A verifier
-// FAULT is never an error return: it panics with prooftypes.VerifierFault, which the app's
+// FAULT during execution is never an error return (Simulate is the exception): it panics with prooftypes.VerifierFault, which the app's
 // FaultRecoveryHandler turns into a node halt, so no validator ever records a verdict that
 // another one would not.
 func (ms msgServer) ShieldedTransfer(goCtx context.Context, msg *types.MsgShieldedTransfer) (*types.MsgShieldedTransferResponse, error) {
@@ -36,6 +34,10 @@ func (ms msgServer) ShieldedTransfer(goCtx context.Context, msg *types.MsgShield
 	if msg.Recipient != "" {
 		if recipient, err = ms.addressCodec.StringToBytes(msg.Recipient); err != nil {
 			return nil, errorsmod.Wrapf(types.ErrInvalidRequest, "recipient: %s", err)
+		}
+		// SendCoinsFromModuleToAccount does not consult the blocklist, so check it here.
+		if ms.bankKeeper.BlockedAddr(recipient) {
+			return nil, errorsmod.Wrap(types.ErrInvalidRequest, "recipient is a blocked address")
 		}
 	}
 
@@ -111,11 +113,8 @@ func (ms msgServer) ShieldedTransfer(goCtx context.Context, msg *types.MsgShield
 	// Fixed cost: the proof shape is fixed, so this is a constant, not a function of the input.
 	ctx.GasMeter().ConsumeGas(params.VerifyGas+zk.NOut*params.AppendGas, "shield: verify proof and append leaves")
 
-	if err := ms.verifier.Verify(st.Values(), msg.Proof); err != nil {
-		if errors.Is(err, prooftypes.ErrVerifierFault) {
-			panic(prooftypes.VerifierFault{Op: "shield.verify", Err: err})
-		}
-		return nil, errorsmod.Wrap(types.ErrProofRejected, err.Error())
+	if err := ms.verifyProof(ctx, st.Values(), msg.Proof); err != nil {
+		return nil, err
 	}
 
 	// ---- from here on, only state changes ----

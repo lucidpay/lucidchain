@@ -59,6 +59,7 @@ type proverRequest struct {
 	Denom         string         `json:"denom"`
 	AssetID       uint32         `json:"asset_id"`
 	Submitter     string         `json:"submitter"`
+	Recipient     string         `json:"recipient,omitempty"`
 	Anchor        [8]uint32      `json:"anchor"`
 	VPubIn        uint64         `json:"v_pub_in"`
 	VPubOut       uint64         `json:"v_pub_out"`

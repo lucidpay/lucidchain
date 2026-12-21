@@ -39,6 +39,10 @@ type Keeper struct {
 
 	bankKeeper types.BankKeeper
 	verifier   types.Verifier
+
+	// simSlots caps concurrent proof checks in Simulate, so RPC traffic cannot take every
+	// verifier instance away from block execution. A channel, so Keeper copies share it.
+	simSlots chan struct{}
 }
 
 func NewKeeper(
@@ -67,6 +71,7 @@ func NewKeeper(
 
 		bankKeeper: bankKeeper,
 		verifier:   verifier,
+		simSlots:   make(chan struct{}, maxSimVerifications),
 
 		Params:      collections.NewItem(sb, types.ParamsKey, "params", codec.CollValue[types.Params](cdc)),
 		Tree:        collections.NewItem(sb, types.TreeKey, "tree", codec.CollValue[types.TreeState](cdc)),
