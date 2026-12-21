@@ -1216,6 +1216,38 @@ EOF
 bash -n ~/tmp_workarea/shield_env.sh && echo "syntax ok"
 source ~/tmp_workarea/shield_env.sh && type shield_check | head -1
 ```
+### One-time setup
+
+Build the seed
+
+```bash
+cd ~/go/src/github.com/lucidpay/lucidchain
+
+go build -o cmd/shieldwallet/shieldwallet ./tools/shieldwallet
+cp rust_reference/target/release/av-shield-prover cmd/shieldwallet/av-shield-prover
+ls -l cmd/shieldwallet/
+
+
+# seed: keep the 0700 directory; skip keygen if the seed exists
+mkdir -p -m 700 ~/.shieldwallet
+[ -f ~/.shieldwallet/seed.hex ] || cmd/shieldwallet/shieldwallet keygen --seed-file ~/.shieldwallet/seed.hex
+```
+
+Create a testshield key and fund it
+
+```bash
+lucidchaind keys add shieldtest --key-type ml_dsa_65
+
+source ~/tmp_workarea/shield_env.sh
+shield_vars
+lucidchaind tx bank send validator $SUB 60000000uxlcd \
+  --chain-id "$CHAIN" --gas auto --gas-adjustment 1.5 --yes
+sleep 7
+lucidchaind q bank balances $SUB -o json | jq -c '.balances'      # expect 60000000uxlcd
+lucidchaind q auth account $SUB -o json | jq -r '.account.value.address // .account.address'   # account now exists
+
+```
+
 
 ### Step 0: Preflight (run first, every time)
 

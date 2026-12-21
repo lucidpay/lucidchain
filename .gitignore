@@ -19,3 +19,6 @@ verifiers.test
 
 # x402 e2e working files
 tools/x402/*.json
+
+# shieldwallet
+/cmd/shieldwallet/
