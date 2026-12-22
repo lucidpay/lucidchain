@@ -101,20 +101,21 @@ func newConcSettler(b facilitator.Broadcaster) *facilitator.Settler {
 
 func concRequest() (facilitator.SettleRequest, []byte) {
 	raw := []byte("signed-payment-bytes")
+	offer := facilitator.PaymentRequirements{
+		Scheme: "exact", Network: concNetwork, Amount: "1000", Asset: "uxlcd",
+		PayTo: "cosmos1payee", MaxTimeoutSeconds: 60,
+		Extra: facilitator.RequirementsExtra{Flow: "send", PaymentID: "abc"},
+	}
 	return facilitator.SettleRequest{
 		X402Version: 2,
 		PaymentPayload: facilitator.PaymentPayload{
-			X402Version: 2, Scheme: "exact", Network: concNetwork,
+			X402Version: 2, Accepted: offer,
 			Payload: facilitator.CosmosPayload{
 				Transport: "inline", KeyType: concKeyType,
 				Tx: base64.StdEncoding.EncodeToString(raw),
 			},
 		},
-		PaymentRequirements: facilitator.PaymentRequirements{
-			Scheme: "exact", Network: concNetwork, Amount: "1000", Asset: "uxlcd",
-			PayTo: "cosmos1payee", MaxTimeoutSeconds: 60,
-			Extra: facilitator.RequirementsExtra{Flow: "send", PaymentID: "abc"},
-		},
+		PaymentRequirements: offer,
 	}, raw
 }
 

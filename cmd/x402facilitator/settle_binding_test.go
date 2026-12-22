@@ -43,13 +43,14 @@ func TestSettleBindingRefusesStoredSuccessForOtherRequirements(t *testing.T) {
 		}, facilitator.ReasonKeyTypeNotAllowed},
 		{"different network", func(r *facilitator.SettleRequest) {
 			r.PaymentRequirements.Network = "cosmos:other-2"
-			r.PaymentPayload.Network = "cosmos:other-2"
 		}, facilitator.ReasonUnsupportedNetwork},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			req := base
 			c.mutate(&req)
+			// The client echoes the new offer, so only the signed tx can give it away.
+			req.PaymentPayload.Accepted = req.PaymentRequirements
 			r := s.Settle(ctx, req)
 			if r.Success {
 				t.Fatalf("SECURITY: a stored success was returned for a request that does not match the tx: %+v", r)
@@ -61,6 +62,13 @@ func TestSettleBindingRefusesStoredSuccessForOtherRequirements(t *testing.T) {
 	}
 	if got := b.calls.Load(); got != 1 {
 		t.Fatalf("expected 1 broadcast in total, got %d", got)
+	}
+
+	// An accepted offer that differs from the requirements is refused too.
+	bad := base
+	bad.PaymentPayload.Accepted.Amount = "1"
+	if r := s.Settle(ctx, bad); r.Success || r.ErrorReason != facilitator.ReasonAcceptedMismatch {
+		t.Fatalf("want accepted mismatch, got %+v", r)
 	}
 
 	// The matching request still gets the stored answer.
@@ -108,6 +116,7 @@ func TestSettleRejectDuplicatesMode(t *testing.T) {
 	// Binding errors still take precedence over already_settled.
 	other := req
 	other.PaymentRequirements.Amount = "999"
+	other.PaymentPayload.Accepted = other.PaymentRequirements
 	if r := s.Settle(ctx, other); r.ErrorReason != facilitator.ReasonAmountMismatch {
 		t.Fatalf("want amount_mismatch, got %+v", r)
 	}

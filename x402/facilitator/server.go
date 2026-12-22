@@ -17,6 +17,11 @@ const maxBodyBytes = 256 << 10
 type Server struct {
 	Verifier *Verifier
 	Settler  *Settler
+
+	// Who may POST /upload: holders of UploadToken, or of a ticket signed with
+	// UploadSecret. Empty values disable that method.
+	UploadToken  string
+	UploadSecret []byte
 }
 
 func (s *Server) Handler() http.Handler {
@@ -24,8 +29,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/supported", s.handleSupported)
 	mux.HandleFunc("/verify", s.handleVerify)
 	mux.HandleFunc("/settle", s.handleSettle)
-	if b := s.Verifier.Blobs; b != nil {
-		mux.HandleFunc("/upload", b.handleUpload)
+	if s.Verifier.Blobs != nil {
+		mux.HandleFunc("/upload", s.handleUpload)
 	}
 	return mux
 }
@@ -61,7 +66,7 @@ func (s *Server) handleSupported(w http.ResponseWriter, r *http.Request) {
 			Extra: RequirementsExtra{Flow: flow, KeyTypes: types, Transports: []string{transport}, FeeMode: feeMode},
 		})
 	}
-	writeJSON(w, http.StatusOK, SupportedResponse{Kinds: kinds})
+	writeJSON(w, http.StatusOK, SupportedResponse{Kinds: kinds, Extensions: []string{}, Signers: map[string][]string{}})
 }
 
 func (s *Server) handleVerify(w http.ResponseWriter, r *http.Request) {

@@ -34,7 +34,8 @@ import (
 
 const (
 	tokenEnv      = "X402_FACILITATOR_TOKEN"
-	networkPrefix = "cosmos:" // CAIP-2 namespace
+	secretEnv     = "X402_UPLOAD_SECRET" // shared with resource servers to sign upload tickets
+	networkPrefix = "cosmos:"            // CAIP-2 namespace
 )
 
 // standardModuleAccounts are well-known SDK module account names. Add
@@ -84,6 +85,12 @@ func run(ctx context.Context, args []string, logOut io.Writer) error {
 	}
 	if err != nil {
 		return fmt.Errorf("invalid config:\n%w", err)
+	}
+	if secret := os.Getenv(secretEnv); secret != "" {
+		if len(secret) < facilitator.MinUploadSecretBytes || secret == token {
+			return fmt.Errorf("%s must be at least %d characters and differ from %s", secretEnv, facilitator.MinUploadSecretBytes, tokenEnv)
+		}
+		res.UploadSecret = []byte(secret)
 	}
 	if *checkOnly {
 		log.Info("config OK", "network", res.Network, "asset", res.Asset, "listen", res.ListenAddr)
@@ -291,7 +298,8 @@ func buildHandler(res Resolved, token string, set *adapterSet) http.Handler {
 		verifier.Blobs = facilitator.NewBlobStore() // /upload, behind the bearer token
 	}
 	settler := buildSettler(res, set, verifier)
-	api := (&facilitator.Server{Verifier: verifier, Settler: settler}).Handler()
+	api := (&facilitator.Server{Verifier: verifier, Settler: settler,
+		UploadToken: token, UploadSecret: res.UploadSecret}).Handler()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -333,13 +341,14 @@ func buildSettler(res Resolved, set *adapterSet, verifier *facilitator.Verifier)
 	}
 }
 
-// requireToken protects every route except GET /supported when a token is set.
+// requireToken protects every route when a token is set, except GET /supported
+// and /upload, which checks the token or an upload ticket itself.
 func requireToken(token string, next http.Handler) http.Handler {
 	if token == "" {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/supported" {
+		if r.URL.Path != "/supported" && r.URL.Path != "/upload" {
 			h := r.Header.Get("Authorization")
 			got, ok := strings.CutPrefix(h, "Bearer ")
 			if !ok || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {

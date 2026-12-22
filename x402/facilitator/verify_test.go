@@ -73,15 +73,19 @@ func goodReq() VerifyRequest {
 	return VerifyRequest{
 		X402Version: 2,
 		PaymentPayload: PaymentPayload{
-			X402Version: 2, Scheme: SchemeExact, Network: "cosmos:test-1",
+			X402Version: 2, Accepted: goodRequirements(),
 			Payload: CosmosPayload{Transport: TransportInline, KeyType: secp,
 				Tx: base64.StdEncoding.EncodeToString([]byte("signed-tx-bytes"))},
 		},
-		PaymentRequirements: PaymentRequirements{
-			Scheme: SchemeExact, Network: "cosmos:test-1", Amount: "1000", Asset: "uxlcd",
-			PayTo: "chain1payee", MaxTimeoutSeconds: 60,
-			Extra: RequirementsExtra{Flow: FlowSend, PaymentID: "pay-1"},
-		},
+		PaymentRequirements: goodRequirements(),
+	}
+}
+
+func goodRequirements() PaymentRequirements {
+	return PaymentRequirements{
+		Scheme: SchemeExact, Network: "cosmos:test-1", Amount: "1000", Asset: "uxlcd",
+		PayTo: "chain1payee", MaxTimeoutSeconds: 60,
+		Extra: RequirementsExtra{Flow: FlowSend, PaymentID: "pay-1"},
 	}
 }
 

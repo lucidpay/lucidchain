@@ -47,19 +47,20 @@ func do(h http.Handler, method, path, body, auth string) *httptest.ResponseRecor
 }
 
 func payment() string {
+	offer := facilitator.PaymentRequirements{
+		Scheme: "exact", Network: "cosmos:my-testnet-1", Amount: "1000", Asset: "uxlcd",
+		PayTo: "cosmos1payee", MaxTimeoutSeconds: 60,
+	}
 	req := facilitator.VerifyRequest{
 		X402Version: 2,
 		PaymentPayload: facilitator.PaymentPayload{
-			X402Version: 2, Scheme: "exact", Network: "cosmos:my-testnet-1",
+			X402Version: 2, Accepted: offer,
 			Payload: facilitator.CosmosPayload{
 				Transport: "inline", KeyType: "/cosmos.crypto.secp256k1.PubKey",
 				Tx: base64.StdEncoding.EncodeToString([]byte("any bytes")),
 			},
 		},
-		PaymentRequirements: facilitator.PaymentRequirements{
-			Scheme: "exact", Network: "cosmos:my-testnet-1", Amount: "1000", Asset: "uxlcd",
-			PayTo: "cosmos1payee", MaxTimeoutSeconds: 60,
-		},
+		PaymentRequirements: offer,
 	}
 	b, _ := json.Marshal(req)
 	return string(b)

@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # One x402 payment from shielded notes: build, sign, upload, /verify, /settle.
-# Needs a funded shielded note, and a facilitator with "flows": ["send","unshield"].
+# Needs a funded shielded note, and a facilitator with "flows": ["send","unshield"]
+# started with the same X402_UPLOAD_SECRET. The upload uses a ticket, like a payer.
 set -euo pipefail
 source ~/tmp_workarea/shield_env.sh
 FAC=${FAC:-http://localhost:8402}
 TOKEN=${X402_FACILITATOR_TOKEN:?set X402_FACILITATOR_TOKEN}
 AMOUNT=${AMOUNT:-1000}
+SECRET=${X402_UPLOAD_SECRET:?set X402_UPLOAD_SECRET (the same value the facilitator has)}
 KEYTYPE=/cosmos.crypto.mldsa65.PubKey
 PID="e2e-unshield-$(date +%s)"
 D=$(mktemp -d)
@@ -27,16 +29,22 @@ lucidchaind tx sign "$D/unsigned.json" --from $KEY --chain-id "$CHAIN" \
 lucidchaind tx encode "$D/signed.json" | tr -d '\n' > "$D/tx.b64"
 jq -n --rawfile tx "$D/tx.b64" '{tx: $tx}' > "$D/upload.json"
 auth=(-H "Authorization: Bearer $TOKEN")
-REF=$(curl -fsS "${auth[@]}" --data-binary @"$D/upload.json" "$FAC/upload" | jq -r .ref)
+# A resource server would mint this. openssl takes the secret on argv: test use only.
+b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+EXP=$(($(date +%s) + 120))
+MAC=$(printf 'x402-upload-v1\n%s\n%s\n%s' "cosmos:$CHAIN" "$PID" "$EXP" | openssl dgst -sha256 -hmac "$SECRET" -binary | b64url)
+TICKET="$(printf %s "$PID" | b64url).$EXP.$MAC"
+REF=$(curl -fsS -H "Authorization: Ticket $TICKET" --data-binary @"$D/upload.json" "$FAC/upload" | jq -r .ref)
 echo "uploaded, ref=$REF"
 
 jq -n --arg ref "$REF" --arg kt "$KEYTYPE" --arg net "cosmos:$CHAIN" --arg payto "$PAYTO" \
   --arg pid "$PID" --arg amt "$AMOUNT" --arg denom "$DENOM" '{
   x402Version: 2,
-  paymentPayload: {x402Version: 2, scheme: "exact", network: $net,
-    payload: {transport: "reference", keyType: $kt, ref: $ref}},
   paymentRequirements: {scheme: "exact", network: $net, amount: $amt, asset: $denom,
-    payTo: $payto, maxTimeoutSeconds: 60, extra: {flow: "unshield", paymentId: $pid}}}' > "$D/req.json"
+    payTo: $payto, maxTimeoutSeconds: 60,
+    extra: {assetTransferMethod: "unshield", paymentId: $pid}}}
+  | .paymentPayload = {x402Version: 2, accepted: .paymentRequirements,
+    payload: {transport: "reference", keyType: $kt, ref: $ref}}' > "$D/req.json"
 
 for step in verify settle settle verify; do
   echo "--- /$step"

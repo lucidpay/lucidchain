@@ -1403,13 +1403,16 @@ rm -f ~/tmp_workarea/json/{tx2,tx2_bad,tx2_garbage,bad,garbage,replay}.json
 Run the facilitator
 
 ```bash
-# run the facilitator
 cd ~/go/src/github.com/lucidpay/lucidchain
+(umask 077; openssl rand -hex 32 > ~/.x402_upload_secret)
+export X402_UPLOAD_SECRET=$(cat ~/.x402_upload_secret)
+ss -ltnp 'sport = :8402'    # should show no process
 X402_FACILITATOR_TOKEN=devtoken go run ./cmd/x402facilitator \
   -config cmd/x402facilitator/x402-facilitator.json -bech32-prefix cosmos -store sqlite:../x402.db
 ```
 
 Open a new terminal. 
+
 
 create two keys
 
@@ -1442,6 +1445,24 @@ chmod +x ./tools/x402/x402-e2e-pq.sh
 DENOM=uxlcd ./tools/x402/x402-e2e-pq.sh
 ```
 
+Run the x402 resource
+
+```bash
+cd ~/go/src/github.com/lucidpay/lucidchain
+go test ./cmd/x402resource
+export X402_UPLOAD_SECRET=$(cat ~/.x402_upload_secret)
+X402_FACILITATOR_TOKEN=devtoken go run ./cmd/x402resource \
+  -pay-to "$(lucidchaind keys show payee -a)"
+
+```
+
+Open a new terminal. 
+
+
+```bash
+bash tools/x402/x402-client-e2e.sh send
+bash tools/x402/x402-client-e2e.sh unshield
+```
 
 Test negative cases
 

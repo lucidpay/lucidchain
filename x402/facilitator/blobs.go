@@ -1,9 +1,11 @@
 package facilitator
 
 import (
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -16,6 +18,7 @@ const (
 	blobTTL       = 15 * time.Minute
 	maxBlobBytes  = 64 << 20 // total held in memory
 	uploadBurst   = 10       // then one upload per second
+	ticketTries   = 3        // uploads allowed per paymentId
 )
 
 type blob struct {
@@ -26,6 +29,7 @@ type blob struct {
 // BlobStore holds uploaded txs in memory, keyed by the hex SHA-256 of their bytes.
 // After a restart or expiry the client uploads again and gets the same ref.
 type BlobStore struct {
+	used   map[string]ticketUse // by paymentId
 	mu     sync.Mutex
 	blobs  map[string]blob
 	size   int
@@ -34,8 +38,49 @@ type BlobStore struct {
 	Now    func() time.Time
 }
 
+type ticketUse struct {
+	ref     string // the one tx this paymentId may upload, once known
+	tries   int
+	expires time.Time
+}
+
+// try counts an upload attempt for a paymentId.
+func (b *BlobStore) try(paymentID string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	now := b.now()
+	for k, v := range b.used {
+		if !now.Before(v.expires) {
+			delete(b.used, k)
+		}
+	}
+	u, ok := b.used[paymentID]
+	if !ok {
+		u.expires = now.Add(MaxTicketTTL) // outlives every ticket for it
+	}
+	if u.tries >= ticketTries {
+		return false
+	}
+	u.tries++
+	b.used[paymentID] = u
+	return true
+}
+
+// bind ties a paymentId to one tx. Repeating the same tx is fine.
+func (b *BlobStore) bind(paymentID, ref string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	u := b.used[paymentID]
+	if u.ref != "" && u.ref != ref {
+		return false
+	}
+	u.ref = ref
+	b.used[paymentID] = u
+	return true
+}
+
 func NewBlobStore() *BlobStore {
-	return &BlobStore{blobs: map[string]blob{}, tokens: uploadBurst}
+	return &BlobStore{blobs: map[string]blob{}, used: map[string]ticketUse{}, tokens: uploadBurst}
 }
 
 func (b *BlobStore) now() time.Time {
@@ -94,11 +139,33 @@ func (b *BlobStore) Get(ref string) ([]byte, bool) {
 }
 
 // handleUpload is POST /upload {"tx": "<base64 TxRaw>"} -> {"ref": "..."}.
-// The caller MUST put it behind authentication.
-func (b *BlobStore) handleUpload(w http.ResponseWriter, r *http.Request) {
+// It authenticates the caller itself: "Authorization: Bearer <API token>" (a
+// resource server) or "Authorization: Ticket <ticket>" (a payer). With neither
+// configured, every upload is refused.
+func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
+	}
+	b, p := s.Verifier.Blobs, s.Verifier.Policy
+	auth := r.Header.Get("Authorization")
+	bearer, isBearer := strings.CutPrefix(auth, "Bearer ")
+	trusted := isBearer && s.UploadToken != "" && subtle.ConstantTimeCompare([]byte(bearer), []byte(s.UploadToken)) == 1
+	paymentID := ""
+	if !trusted {
+		ticket, ok := strings.CutPrefix(auth, ticketScheme)
+		var err error
+		if ok {
+			paymentID, err = checkUploadTicket(s.UploadSecret, p.Network, ticket, b.now())
+		}
+		if !ok || err != nil {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		if !b.try(paymentID) {
+			http.Error(w, "upload ticket already used up", http.StatusTooManyRequests)
+			return
+		}
 	}
 	if !b.allow() {
 		http.Error(w, "too many uploads", http.StatusTooManyRequests)
@@ -111,6 +178,18 @@ func (b *BlobStore) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req.Tx) == 0 || len(req.Tx) > MaxRefTxBytes {
 		http.Error(w, "bad request", http.StatusBadRequest)
 		return
+	}
+	if !trusted {
+		// A payer may only store a tx that names its own paymentId.
+		tx, err := s.Verifier.Parser.Parse(req.Tx)
+		if err != nil || tx == nil || tx.Memo != p.MemoPrefix+paymentID {
+			http.Error(w, "tx does not match the ticket", http.StatusBadRequest)
+			return
+		}
+		if !b.bind(paymentID, hex.EncodeToString(hashBytes(req.Tx))) {
+			http.Error(w, "another tx was already uploaded for this paymentId", http.StatusConflict)
+			return
+		}
 	}
 	ref, ok := b.Put(req.Tx)
 	if !ok {

@@ -86,11 +86,11 @@ jq -n --arg tx "$TX" --arg kt "$KEYTYPE" --arg net "cosmos:$CHAIN" \
       --arg payto "$PAYTO" --arg pid "$PID" --arg amt "$AMOUNT" --arg denom "$DENOM" \
       --argjson mt "$MAX_TIMEOUT_SECONDS" '{
   x402Version: 2,
-  paymentPayload: {x402Version: 2, scheme: "exact", network: $net,
-    payload: {transport: "inline", keyType: $kt, tx: $tx}},
   paymentRequirements: {scheme: "exact", network: $net, amount: $amt, asset: $denom,
     payTo: $payto, maxTimeoutSeconds: $mt,
-    extra: {flow: "send", paymentId: $pid}}}' > pq.req.json
+    extra: {assetTransferMethod: "send", paymentId: $pid}}}
+  | .paymentPayload = {x402Version: 2, accepted: .paymentRequirements,
+    payload: {transport: "inline", keyType: $kt, tx: $tx}}' > pq.req.json
 
 BEFORE=$($BIN q bank balances "$PAYTO" --node "$NODE" -o json | jq -c .balances)
 echo "payee balance before: $BEFORE"

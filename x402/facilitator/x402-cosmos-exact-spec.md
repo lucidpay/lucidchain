@@ -9,8 +9,8 @@
 | Item | Value |
 |---|---|
 | `network` | CAIP-2: `cosmos:<chain-id>` (testnet today: `cosmos:my-testnet-1`). The chain-id is final once published. |
-| `asset` | The base denom string (single denom; final name still to be chosen). |
-| `amount` | Integer string in base-denom units (no decimals). |
+| `asset` | `uxlcd`, the base denom. The currency is named `xlcd`, with 6 decimals: 1 xlcd = 1,000,000 uxlcd. |
+| `amount` | Integer string in `uxlcd` (no decimal point). 1 xlcd is `"1000000"`. |
 | `payTo` | bech32 account address on the chain. |
 | `scheme` | `exact`. |
 
@@ -23,11 +23,11 @@ Classic and post-quantum (PQ) account keys coexist on one chain, so one `network
   "scheme": "exact",
   "network": "cosmos:my-testnet-1",
   "amount": "10000",
-  "asset": "<base-denom>",
+  "asset": "uxlcd",
   "payTo": "cosmos1...",
   "maxTimeoutSeconds": 60,
   "extra": {
-    "flow": "send",
+    "assetTransferMethod": "send",
     "keyTypes": ["/cosmos.crypto.secp256k1.PubKey", "/cosmos.crypto.mldsa65.PubKey"],
     "transports": ["inline"],
     "feeMode": "payer",
@@ -45,8 +45,7 @@ Classic and post-quantum (PQ) account keys coexist on one chain, so one `network
 ```json
 {
   "x402Version": 2,
-  "scheme": "exact",
-  "network": "cosmos:my-testnet-1",
+  "accepted": { "...": "the chosen PaymentRequirements from section 2" },
   "payload": {
     "transport": "inline",
     "keyType": "/cosmos.crypto.secp256k1.PubKey",
@@ -56,7 +55,9 @@ Classic and post-quantum (PQ) account keys coexist on one chain, so one `network
 ```
 
 - **`inline`** (default, implemented): the full signed `TxRaw` is in the payload.
-- **`reference`** (reserved, not implemented): the payload carries only `ref`, and the signed tx is uploaded to the facilitator separately. Add this only if measurement shows PQ payloads exceed header limits in your target stack. It adds a round trip and deviates from what generic x402 clients expect.
+- **`reference`**: the payload carries only `ref`, and the signed tx is uploaded to the facilitator with `POST /upload`, using the API token or an upload ticket (4.6). Required for `unshield`, whose proof is far too large for a header.
+
+`accepted` MUST equal the requirements sent to the facilitator. The resource server MUST first match it against its own offers, and send its own copy.
 
 ### Size budget (estimates; measure on your build)
 
@@ -113,6 +114,14 @@ A facilitator MUST perform, in order, and return `isValid: false` with a reason 
 
 The chain's unordered-nonce rule is a second line of defence against double settlement; the claim store is the first.
 
+### 4.5 Method `unshield`
+
+`extra.assetTransferMethod = "unshield"`. The tx is one unordered `MsgShieldedTransfer` with `recipient == payTo`, `v_pub_out == amount`, `v_pub_in == 0` and memo `"x402:" + paymentId`. The amount, payee and submitter are public; which notes funded the payment is not.
+
+### 4.6 Upload tickets
+
+The resource server puts `uploadUrl` and `uploadTicket` in `extra`. The payer sends `Authorization: Ticket <ticket>`. The ticket is `b64url(paymentId).expiry.b64url(HMAC-SHA256(secret, "x402-upload-v1\n" network "\n" paymentId "\n" expiry))`, expiring at most 5 minutes ahead. The facilitator accepts one tx per paymentId, only with memo `"x402:" + paymentId`. This record is in memory, so it resets on restart.
+
 ## 5. Fee modes
 
 | Mode | How | Status |
@@ -162,9 +171,8 @@ Granting the facilitator an `authz` `SendAuthorization` lets it spend on the pay
 
 ## 11. Open questions
 
-1. Final base denom name and decimals.
-2. Gas price and `max_gas` from profiling (classic vs PQ, ordered vs unordered, `MsgSend` vs `MsgExec`).
-3. Does `SIGN_MODE_DIRECT_AUX` work for unordered txs and ML-DSA keys on this build?
-4. Are PQ-sized payloads acceptable end to end, or is `reference` transport needed?
-5. Does the chain need an on-chain restriction on account key types?
-6. Exact x402 header names and response field names for the target spec version.
+1. Gas price and `max_gas` from profiling (classic vs PQ, ordered vs unordered, `MsgSend` vs `MsgExec`).
+2. Does `SIGN_MODE_DIRECT_AUX` work for unordered txs and ML-DSA keys on this build?
+3. Are PQ-sized payloads acceptable end to end, or is `reference` transport needed?
+4. Does the chain need an on-chain restriction on account key types?
+5. Exact x402 header names and response field names for the target spec version.

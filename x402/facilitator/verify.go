@@ -34,6 +34,7 @@ const (
 	ReasonAlreadySettled       = "already_settled"
 	ReasonUnsupportedFlow      = "unsupported_flow"
 	ReasonUnknownReference     = "unknown_reference"
+	ReasonAcceptedMismatch     = "invalid_payment_requirements"
 )
 
 // Size bounds. Every attacker-controlled size or number is bounded before it is
@@ -159,6 +160,11 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 		return nil, invalid(reason)
 	}
 
+	// The offer the client says it accepted must be the one being verified.
+	if !sameOffer(pp.Accepted, pr) {
+		return nil, invalid(ReasonAcceptedMismatch)
+	}
+
 	// 7. Unordered-tx rules and the expiry window.
 	if !tx.Unordered {
 		return nil, invalid(ReasonNotUnordered)
@@ -229,12 +235,7 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 		return nil, invalid(ReasonInsufficientFunds)
 	}
 
-	// 13. Simulation: messages would execute. Gas is also returned for pricing.
-	if _, err := v.Chain.Simulate(ctx, tx.Raw); err != nil {
-		return nil, invalid(ReasonSimulationFailed)
-	}
-
-	// 14. Not already on chain. Simulate does NOT check the unordered nonce, so
+	// 13. Not already on chain. Simulate does NOT check the unordered nonce, so
 	// without this a payment that already settled (or was broadcast by the payer)
 	// would verify as valid, and /settle could report success for it.
 	if v.Lookup != nil {
@@ -245,6 +246,11 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 		if found {
 			return nil, invalid(ReasonAlreadySettled) // landed, with any result code: its nonce is spent
 		}
+	}
+
+	// 14. Simulation: messages would execute. Gas is also returned for pricing.
+	if _, err := v.Chain.Simulate(ctx, tx.Raw); err != nil {
+		return nil, invalid(ReasonSimulationFailed)
 	}
 
 	return tx, VerifyResponse{IsValid: true, Payer: tx.From}
@@ -265,10 +271,10 @@ func (v *Verifier) checkVersion(req VerifyRequest) string {
 
 // checkParams is step 1: scheme, network and asset. It returns a reason code, or "".
 func (v *Verifier) checkParams(pr PaymentRequirements, pp PaymentPayload) string {
-	if pr.Scheme != SchemeExact || pp.Scheme != SchemeExact {
+	if pr.Scheme != SchemeExact || pp.Accepted.Scheme != SchemeExact {
 		return ReasonUnsupportedScheme
 	}
-	if pr.Network != v.Policy.Network || pp.Network != v.Policy.Network {
+	if pr.Network != v.Policy.Network || pp.Accepted.Network != v.Policy.Network {
 		return ReasonUnsupportedNetwork
 	}
 	if pr.Asset != v.Policy.Asset {
@@ -346,7 +352,17 @@ func (v *Verifier) bindingReason(req VerifyRequest, tx *ParsedTx) string {
 	if _, reason := v.checkTxMatches(pr, pp, tx); reason != "" {
 		return reason
 	}
+	if !sameOffer(pp.Accepted, pr) {
+		return ReasonAcceptedMismatch
+	}
 	return v.checkMemo(pr, tx)
+}
+
+// sameOffer compares the fields that decide what is paid, to whom and for which request.
+func sameOffer(a, b PaymentRequirements) bool {
+	return a.Scheme == b.Scheme && a.Network == b.Network && a.Amount == b.Amount &&
+		a.Asset == b.Asset && a.PayTo == b.PayTo && a.MaxTimeoutSeconds == b.MaxTimeoutSeconds &&
+		flowOf(a) == flowOf(b) && a.Extra.PaymentID == b.Extra.PaymentID
 }
 
 func flowOf(pr PaymentRequirements) string {

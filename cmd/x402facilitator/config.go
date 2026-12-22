@@ -68,6 +68,7 @@ type Resolved struct {
 	TLSCertFile     string
 	TLSKeyFile      string
 	Flows           map[string]bool
+	UploadSecret    []byte // from X402_UPLOAD_SECRET, not the config file
 }
 
 // maxUnorderedWindow is the SDK's default maximum unordered-tx timeout. If you

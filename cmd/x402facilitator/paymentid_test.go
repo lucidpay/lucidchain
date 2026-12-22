@@ -23,12 +23,14 @@ func TestPaymentIDIsRequired(t *testing.T) {
 
 	// Control: with the matching paymentId (the fake tx memo is "x402:abc") it verifies.
 	req.PaymentRequirements.Extra.PaymentID = "abc"
+	req.PaymentPayload.Accepted = req.PaymentRequirements
 	if r := s.Verifier.Verify(ctx, req); !r.IsValid {
 		t.Fatalf("control must verify: %+v", r)
 	}
 
 	// Missing / empty paymentId must be refused by both endpoints.
 	req.PaymentRequirements.Extra.PaymentID = ""
+	req.PaymentPayload.Accepted = req.PaymentRequirements
 	if r := s.Verifier.Verify(ctx, req); r.IsValid || r.InvalidReason != facilitator.ReasonMemoMismatch {
 		t.Fatalf("verify accepted a request with no paymentId: %+v", r)
 	}
@@ -61,6 +63,7 @@ func TestPaymentIDMemoMustMatchExactly(t *testing.T) {
 
 			req, _ := concRequest()
 			req.PaymentRequirements.Extra.PaymentID = tc.paymentID
+			req.PaymentPayload.Accepted = req.PaymentRequirements
 			if r := s.Verifier.Verify(ctx, req); r.IsValid || r.InvalidReason != facilitator.ReasonMemoMismatch {
 				t.Fatalf("memo %q / paymentId %q must be refused: %+v", tc.memo, tc.paymentID, r)
 			}

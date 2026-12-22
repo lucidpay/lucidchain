@@ -95,6 +95,7 @@ func TestHugeMaxTimeoutSecondsDoesNotOverflow(t *testing.T) {
 	for _, secs := range []int64{math.MaxInt64, math.MaxInt64 / 1_000_000_000, math.MaxInt64/1_000_000_000 + 1, 1 << 62, 0, -1} {
 		req, _ := concRequest()
 		req.PaymentRequirements.MaxTimeoutSeconds = secs
+		req.PaymentPayload.Accepted = req.PaymentRequirements
 		// The fake tx expires in 30 s, inside the policy window (5 min), so every
 		// one of these must verify. Before the fix the multiplication wrapped
 		// around and could reject (or mis-compare) these.
@@ -106,6 +107,7 @@ func TestHugeMaxTimeoutSecondsDoesNotOverflow(t *testing.T) {
 	// 10 s window must refuse it.
 	req, _ := concRequest()
 	req.PaymentRequirements.MaxTimeoutSeconds = 10
+	req.PaymentPayload.Accepted = req.PaymentRequirements
 	if r := s.Verifier.Verify(context.Background(), req); r.IsValid || r.InvalidReason != facilitator.ReasonExpiryTooFar {
 		t.Fatalf("10 s window must refuse a tx with 30 s left: %+v", r)
 	}

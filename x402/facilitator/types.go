@@ -9,6 +9,8 @@
 
 package facilitator
 
+import "encoding/json"
+
 // X402Version is the only x402 protocol version this facilitator speaks.
 // /supported advertises it, and /verify and /settle refuse anything else.
 const X402Version = 2
@@ -40,19 +42,36 @@ type PaymentRequirements struct {
 
 // RequirementsExtra carries the Cosmos-specific scheme parameters.
 type RequirementsExtra struct {
-	Flow       string   `json:"flow"`                 // "send" | "unshield"
-	KeyTypes   []string `json:"keyTypes,omitempty"`   // accepted pubkey type URLs
-	Transports []string `json:"transports,omitempty"` // accepted payload transports
-	FeeMode    string   `json:"feeMode,omitempty"`    // "payer" | "sponsored"
-	PaymentID  string   `json:"paymentId,omitempty"`  // bound into the tx memo
+	Flow       string   `json:"assetTransferMethod,omitempty"` // "send" (default) | "unshield"
+	KeyTypes   []string `json:"keyTypes,omitempty"`            // accepted pubkey type URLs
+	Transports []string `json:"transports,omitempty"`          // accepted payload transports
+	FeeMode    string   `json:"feeMode,omitempty"`             // "payer" | "sponsored"
+	PaymentID  string   `json:"paymentId,omitempty"`           // bound into the tx memo
+
+	// Set by the resource server so the payer can upload a "reference" tx.
+	UploadURL    string `json:"uploadUrl,omitempty"`
+	UploadTicket string `json:"uploadTicket,omitempty"`
 }
 
-// PaymentPayload is what the client sends back in the payment header.
+// ResourceInfo describes the protected resource.
+type ResourceInfo struct {
+	URL         string   `json:"url"`
+	Description string   `json:"description,omitempty"`
+	MimeType    string   `json:"mimeType,omitempty"`
+	ServiceName string   `json:"serviceName,omitempty"`
+	Tags        []string `json:"tags,omitempty"`
+	IconURL     string   `json:"iconUrl,omitempty"`
+}
+
+// PaymentPayload is what the client sends back in the payment header. Accepted is
+// the offer the client chose. It is client input: it must equal the requirements
+// the resource server sends, and never replaces them.
 type PaymentPayload struct {
-	X402Version int           `json:"x402Version"`
-	Scheme      string        `json:"scheme"`
-	Network     string        `json:"network"`
-	Payload     CosmosPayload `json:"payload"`
+	X402Version int                        `json:"x402Version"`
+	Resource    *ResourceInfo              `json:"resource,omitempty"`
+	Accepted    PaymentRequirements        `json:"accepted"`
+	Payload     CosmosPayload              `json:"payload"`
+	Extensions  map[string]json.RawMessage `json:"extensions,omitempty"`
 }
 
 // CosmosPayload is the scheme-specific part of the payment payload.
@@ -82,8 +101,8 @@ type SettleResponse struct {
 	Success     bool   `json:"success"`
 	ErrorReason string `json:"errorReason,omitempty"`
 	Payer       string `json:"payer,omitempty"`
-	Transaction string `json:"transaction,omitempty"` // tx hash
-	Network     string `json:"network,omitempty"`
+	Transaction string `json:"transaction"` // tx hash, "" if none
+	Network     string `json:"network"`
 	// Duplicate is true when this answer repeats an earlier settlement of the
 	// same signed tx instead of settling anything new. Extension field: resource
 	// servers should not serve a second time for a duplicate.
@@ -98,5 +117,7 @@ type SupportedKind struct {
 }
 
 type SupportedResponse struct {
-	Kinds []SupportedKind `json:"kinds"`
+	Kinds      []SupportedKind     `json:"kinds"`
+	Extensions []string            `json:"extensions"`
+	Signers    map[string][]string `json:"signers"` // empty: the facilitator holds no keys
 }

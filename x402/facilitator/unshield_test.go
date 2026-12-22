@@ -21,6 +21,7 @@ func unshieldFixture() (*ParsedTx, VerifyRequest, *Verifier) {
 	ref, _ := v.Blobs.Put([]byte("signed-tx-bytes"))
 	req := goodReq()
 	req.PaymentRequirements.Extra.Flow = FlowUnshield
+	req.PaymentPayload.Accepted = req.PaymentRequirements
 	req.PaymentPayload.Payload = CosmosPayload{Transport: TransportReference, KeyType: secp, Ref: ref}
 	return tx, req, v
 }
@@ -67,10 +68,12 @@ func TestUploadAndExpiry(t *testing.T) {
 	_, _, v := unshieldFixture()
 	now := t0
 	v.Blobs.Now = func() time.Time { return now }
-	h := (&Server{Verifier: v}).Handler()
+	h := (&Server{Verifier: v, UploadToken: "t"}).Handler()
 	post := func(body string) int {
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/upload", strings.NewReader(body)))
+		r := httptest.NewRequest(http.MethodPost, "/upload", strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer t")
+		h.ServeHTTP(w, r)
 		return w.Code
 	}
 	big1 := `{"tx":"` + base64.StdEncoding.EncodeToString(make([]byte, MaxRefTxBytes+1)) + `"}`
@@ -88,5 +91,23 @@ func TestUploadAndExpiry(t *testing.T) {
 	now = now.Add(blobTTL)
 	if _, ok := v.Blobs.Get(ref); ok {
 		t.Fatal("expired blob returned")
+	}
+}
+
+func TestAcceptedMustMatch(t *testing.T) {
+	mutations := map[string]func(*PaymentRequirements){
+		"amount":    func(a *PaymentRequirements) { a.Amount = "1" },
+		"payTo":     func(a *PaymentRequirements) { a.PayTo = "chain1evil" },
+		"timeout":   func(a *PaymentRequirements) { a.MaxTimeoutSeconds = 600 },
+		"method":    func(a *PaymentRequirements) { a.Extra.Flow = FlowUnshield },
+		"paymentId": func(a *PaymentRequirements) { a.Extra.PaymentID = "other" },
+	}
+	for name, mutate := range mutations {
+		req := goodReq()
+		mutate(&req.PaymentPayload.Accepted)
+		got := newVerifier(goodTx(), okChain(), fakeSig{}).Verify(context.Background(), req)
+		if got.InvalidReason != ReasonAcceptedMismatch {
+			t.Errorf("%s: got %+v", name, got)
+		}
 	}
 }
