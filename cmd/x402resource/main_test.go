@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/lucidpay/lucidchain/x402/facilitator"
@@ -32,8 +34,8 @@ func setup(t *testing.T, f *fake) (http.Handler, facilitator.PaymentRequirements
 	t.Helper()
 	fs := httptest.NewServer(f)
 	t.Cleanup(fs.Close)
-	h := newServer(config{Network: "cosmos:test-1", Asset: "uxlcd", Price: "1000", PayTo: "payee",
-		FacilitatorURL: fs.URL, UploadSecret: []byte("0123456789abcdef0123456789abcdef")}).handler()
+	h := start(t, config{Network: "cosmos:test-1", Asset: "uxlcd", Price: "1000", PayTo: "payee",
+		FacilitatorURL: fs.URL, UploadSecret: []byte("0123456789abcdef0123456789abcdef"), Records: t.TempDir()}).handler()
 	w := get(h, "")
 	raw, _ := base64.StdEncoding.DecodeString(w.Header().Get("PAYMENT-REQUIRED"))
 	var pr paymentRequired
@@ -103,5 +105,83 @@ func TestSettledElsewhereIsNotServed(t *testing.T) {
 	h, offer := setup(t, f)
 	if w := get(h, sign(offer, "a")); w.Code != 402 {
 		t.Fatalf("got %d", w.Code)
+	}
+}
+
+func start(t *testing.T, cfg config) *server {
+	t.Helper()
+	s, err := newServer(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.lock.Close() })
+	return s
+}
+
+func offers(t *testing.T, h http.Handler) []facilitator.PaymentRequirements {
+	t.Helper()
+	raw, _ := base64.StdEncoding.DecodeString(get(h, "").Header().Get("PAYMENT-REQUIRED"))
+	var pr paymentRequired
+	if json.Unmarshal(raw, &pr) != nil || len(pr.Accepts) == 0 {
+		t.Fatalf("offers: %s", raw)
+	}
+	return pr.Accepts
+}
+
+func TestStateSurvivesRestart(t *testing.T) {
+	f := &fake{settle: []facilitator.SettleResponse{
+		{ErrorReason: facilitator.ReasonConfirmTimeout},
+		{ErrorReason: facilitator.ReasonAlreadySettled, Transaction: "H"},
+	}}
+	fs := httptest.NewServer(f)
+	defer fs.Close()
+	cfg := config{Network: "cosmos:test-1", Asset: "uxlcd", Price: "1000", PayTo: "payee", FacilitatorURL: fs.URL, Records: t.TempDir()}
+
+	first := start(t, cfg)
+	offer := offers(t, first.handler())[0]
+	if _, err := newServer(cfg); err == nil {
+		t.Fatal("a second server on the same records must be refused")
+	}
+	restart := func(old *server) *server { old.lock.Close(); return start(t, cfg) }
+
+	second := restart(first) // an open offer can still be paid
+	if w := get(second.handler(), sign(offer, "a")); w.Code != 402 || w.Header().Get("Retry-After") == "" {
+		t.Fatalf("pending: %d %s", w.Code, w.Body)
+	}
+	third := restart(second) // and an unresolved payment can still be claimed
+	if w := get(third.handler(), sign(offer, "a")); w.Code != 200 {
+		t.Fatalf("retry after restart: %d %s", w.Code, w.Body)
+	}
+	raw, err := os.ReadFile(filepath.Join(cfg.Records, offer.Extra.PaymentID+".json"))
+	var got session
+	if err != nil || json.Unmarshal(raw, &got) != nil || got.Status != statusServed || got.Transaction != "H" {
+		t.Fatalf("record: %v %s", err, raw)
+	}
+	fourth := restart(third) // and it is served only once
+	if w := get(fourth.handler(), sign(offer, "a")); w.Code != 402 {
+		t.Fatalf("replay after restart: %d", w.Code)
+	}
+}
+
+func TestNothingSettlesUnlessRecorded(t *testing.T) {
+	f := &fake{}
+	fs := httptest.NewServer(f)
+	defer fs.Close()
+	cfg := config{Network: "cosmos:test-1", Asset: "uxlcd", Price: "1000", PayTo: "payee", ShieldedPayTo: "lcshield1x",
+		FacilitatorURL: fs.URL, UploadSecret: []byte("0123456789abcdef0123456789abcdef"), Records: filepath.Join(t.TempDir(), "r")}
+	h := start(t, cfg).handler()
+	all := offers(t, h)
+	if len(all) != 3 || all[0].PayTo != "payee" || all[2].PayTo != "lcshield1x" {
+		t.Fatalf("offers: %+v", all)
+	}
+	// Break the directory: writes now fail.
+	if err := os.RemoveAll(cfg.Records); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cfg.Records, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if w := get(h, sign(all[2], "a")); w.Code != 503 || len(f.paths) != 1 || f.paths[0] != "/verify" {
+		t.Fatalf("must not settle: %d %v", w.Code, f.paths)
 	}
 }

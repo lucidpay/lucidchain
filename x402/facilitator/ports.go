@@ -22,6 +22,9 @@ type ParsedTx struct {
 	Amount *big.Int
 	// PublicIn is v_pub_in of a MsgShieldedTransfer (0 for MsgSend).
 	PublicIn uint64
+	// CmOut and Nullifiers are the outputs and inputs of a MsgShieldedTransfer.
+	CmOut      [][]byte
+	Nullifiers [][]byte
 
 	Signer        string // bech32 address of the (first) signer
 	SignerKeyType string // pubkey type URL, e.g. "/cosmos.crypto.secp256k1.PubKey"

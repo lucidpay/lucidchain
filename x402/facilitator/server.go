@@ -53,12 +53,12 @@ func (s *Server) handleSupported(w http.ResponseWriter, r *http.Request) {
 		feeMode = "sponsored"
 	}
 	var kinds []SupportedKind
-	for _, flow := range []string{FlowSend, FlowUnshield} {
+	for _, flow := range []string{FlowSend, FlowUnshield, FlowShielded} {
 		if !s.Verifier.flowAllowed(flow) {
 			continue
 		}
 		transport := TransportInline
-		if flow == FlowUnshield {
+		if flow != FlowSend {
 			transport = TransportReference
 		}
 		kinds = append(kinds, SupportedKind{

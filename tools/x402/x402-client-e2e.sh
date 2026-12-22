@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Pays for GET /premium the way an x402 client does: 402, pay, retry.
-#   usage: x402-client-e2e.sh send|unshield
+#   usage: x402-client-e2e.sh send|unshield|shielded
+# "send" uses a standard wallet; the other two spend from a shielded wallet.
 set -euo pipefail
-METHOD=${1:?usage: $0 send|unshield}
+METHOD=${1:?usage: $0 send|unshield|shielded}
 URL=${URL:-http://localhost:8403/premium}
 MAX_AMOUNT=${MAX_AMOUNT:-10000}   # spending guard, in uxlcd
 CHAIN_ID=${CHAIN_ID:-my-testnet-1}
@@ -18,7 +19,9 @@ f() { jq -r "$1" "$D/offer.json"; }
 AMOUNT=$(f .amount); PAYTO=$(f .payTo); PID=$(f .extra.paymentId)
 [ "$(f .asset)" = "$DENOM" ] && [ "$(f .network)" = "cosmos:$CHAIN_ID" ] || { echo "wrong asset or network"; exit 1; }
 [[ $AMOUNT =~ ^[0-9]{1,18}$ ]] && ((AMOUNT <= MAX_AMOUNT)) || { echo "refusing to pay $AMOUNT"; exit 1; }
-echo "402: pay $AMOUNT$DENOM to $PAYTO by $METHOD"
+echo "402: pay $AMOUNT$DENOM to ${PAYTO:0:48} by $METHOD"
+# PAUSE=1 stops here so you can restart the resource server.
+[ -z "${PAUSE:-}" ] || read -rp "restart the resource server, then press Enter "
 
 sign() { # <unsigned> <key>
   local acc
@@ -37,22 +40,36 @@ else
   shield_vars
   lucidchaind q txs --query "message.action='/lucidchain.shield.v1.MsgShieldedTransfer'" \
     --limit 100 --page 1 -o json > "$D/history.json"
-  $SW unshield --seed-file $SEED --chain-id "$CHAIN" --denom $DENOM --asset-id $ASSET_ID \
-    --submitter "$SUB" --recipient "$PAYTO" --amount "$AMOUNT" --anchor "$ANCHOR" \
+  if [ "$METHOD" = shielded ]; then
+    cmd=(transfer --to "$PAYTO" --disclosure-out "$D/disclosure.json")
+  else
+    cmd=(unshield --recipient "$PAYTO")
+  fi
+  $SW "${cmd[@]}" --seed-file $SEED --chain-id "$CHAIN" --denom $DENOM --asset-id $ASSET_ID \
+    --submitter "$SUB" --amount "$AMOUNT" --anchor "$ANCHOR" \
     --tx-fee $TXFEE --gas $GAS --prover $PROVER --payment-id "$PID" --timeout 50s \
     --out "$D/unsigned.json" "$D/history.json"
   sign "$D/unsigned.json" $KEY
   jq -n --rawfile tx "$D/tx.b64" '{tx:$tx}' > "$D/upload.json"
   REF=$(curl -fsS -H "Authorization: Ticket $(f .extra.uploadTicket)" --data-binary @"$D/upload.json" "$(f .extra.uploadUrl)" | jq -r .ref)
   jq -n --arg ref "$REF" '{transport:"reference", keyType:"/cosmos.crypto.mldsa65.PubKey", ref:$ref}' > "$D/payload.json"
+  if [ "$METHOD" = shielded ]; then
+    jq --slurpfile d "$D/disclosure.json" '.disclosure=$d[0]' "$D/payload.json" > "$D/p" && mv "$D/p" "$D/payload.json"
+  fi
 fi
 
 jq -c -n --slurpfile o "$D/offer.json" --slurpfile p "$D/payload.json" --slurpfile r "$D/required.json" \
   '{x402Version:2, resource:$r[0].resource, accepted:$o[0], payload:$p[0]}' > "$D/payment.json"
 printf 'PAYMENT-SIGNATURE: %s' "$(base64 -w0 "$D/payment.json")" > "$D/sig"
 
+pay() { curl -sS -D "$D/$1.h" -o "$D/$1.body" -w '%{http_code}' -H @"$D/sig" "$URL"; }
 for try in paid replay; do
-  code=$(curl -sS -D "$D/$try.h" -o "$D/$try.body" -w '%{http_code}' -H @"$D/sig" "$URL")
+  code=$(pay "$try")
+  # An unresolved payment is retried with the SAME signature, never paid again.
+  for _ in 1 2 3; do
+    grep -qi '^retry-after:' "$D/$try.h" || break
+    sleep 5; code=$(pay "$try")
+  done
   echo "$try: HTTP $code $(cat "$D/$try.body")"
   grep -qi '^payment-response:' "$D/$try.h" && header payment-response "$D/$try.h" && echo
 done

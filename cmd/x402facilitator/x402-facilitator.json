@@ -14,5 +14,6 @@
   "grpcAddr": "localhost:9090",
   "pollInterval": "500ms",
   "confirmTimeout": "15s",
-  "flows": ["send", "unshield"]
+  "flows": ["send", "unshield", "shielded"],
+  "shieldAssetId": 1
 }

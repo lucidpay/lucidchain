@@ -72,10 +72,6 @@ func BuildUnshield(p UnshieldParams) (*UnshieldResult, error) {
 	if p.Amount == 0 || p.Amount > maxAmount || p.Fee > maxAmount {
 		return nil, errors.New("amount must be in [1, 2^62] and fee at most 2^62")
 	}
-	sub, err := AddressBytes(p.Submitter, p.AddressPrefix)
-	if err != nil {
-		return nil, fmt.Errorf("submitter: %w", err)
-	}
 	rcpt, err := AddressBytes(p.Recipient, p.AddressPrefix)
 	if err != nil {
 		return nil, fmt.Errorf("recipient: %w", err)
@@ -84,7 +80,54 @@ func BuildUnshield(p UnshieldParams) (*UnshieldResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	change := total - p.Amount - p.Fee
+	self := p.Keys.Address()
+	var want [zk.NOut]output
+	if change > 0 {
+		want[0] = output{to: &self, value: change}
+	}
+	res, err := buildSpend(spend{ChainID: p.ChainID, AddressPrefix: p.AddressPrefix, Denom: p.Denom, AssetID: p.AssetID,
+		Submitter: p.Submitter, Recipient: p.Recipient, rcpt: rcpt, VPubOut: p.Amount, Fee: p.Fee, Anchor: p.Anchor,
+		Keys: p.Keys, History: p.History, ProverPath: p.ProverPath, picked: picked, outputs: want})
+	if err != nil {
+		return nil, err
+	}
+	return &UnshieldResult{Message: res.message, Change: change}, nil
+}
 
+// output is one note to create. A nil address makes a dummy.
+type output struct {
+	to    *note.Address
+	value uint64
+	memo  []byte
+}
+
+type spend struct {
+	ChainID, AddressPrefix, Denom string
+	AssetID                       uint32
+	Submitter, Recipient          string
+	rcpt                          []byte
+	VPubOut, Fee                  uint64
+	Anchor                        zk.Digest
+	Keys                          *note.Keys
+	History                       *History
+	ProverPath                    string
+	picked                        []Found
+	outputs                       [zk.NOut]output
+}
+
+type spent struct {
+	message json.RawMessage
+	rands   [zk.NOut]zk.NoteRand
+}
+
+// buildSpend proves a spend of the picked notes and checks the prover's answer.
+func buildSpend(p spend) (*spent, error) {
+	sub, err := AddressBytes(p.Submitter, p.AddressPrefix)
+	if err != nil {
+		return nil, fmt.Errorf("submitter: %w", err)
+	}
+	picked, rcpt := p.picked, p.rcpt
 	var in [zk.NIn]proverInput
 	var nf [zk.NIn]zk.Digest
 	for i := range in {
@@ -119,25 +162,25 @@ func BuildUnshield(p UnshieldParams) (*UnshieldResult, error) {
 		nf[i] = zk.Nullifier(&in[i].SK, &in[i].Rho)
 	}
 
-	change := total - p.Amount - p.Fee
 	outs := make([]proverOutput, zk.NOut)
 	var cm [zk.NOut]zk.Digest
-	for j := range outs {
-		if outs[j].Rand, err = note.RandomNoteRand(); err != nil {
+	var rands [zk.NOut]zk.NoteRand
+	cts := make([][]byte, zk.NOut)
+	for j, o := range p.outputs {
+		if rands[j], err = note.RandomNoteRand(); err != nil {
 			return nil, err
 		}
-		if j == 0 && change > 0 {
-			outs[j].PK, outs[j].Value = p.Keys.PK, change
+		outs[j].Rand, outs[j].Value = rands[j], o.value
+		if o.to != nil {
+			outs[j].PK = o.to.PK
 		} else if outs[j].PK, err = note.RandomDigest(); err != nil {
 			return nil, err
 		}
-		cm[j] = zk.NoteCommitment(&outs[j].PK, outs[j].Value, p.AssetID, &nf[j], &outs[j].Rand)
-	}
-	cts := make([][]byte, zk.NOut)
-	for j := range cts {
-		if j == 0 && change > 0 {
-			n := note.Note{Value: change, Asset: p.AssetID, Rho: nf[j], Rand: outs[j].Rand}
-			cts[j], err = note.Encrypt(p.Keys.Address(), n, p.ChainID, j, cm[j])
+		pk := zk.Digest(outs[j].PK)
+		cm[j] = zk.NoteCommitment(&pk, o.value, p.AssetID, &nf[j], &rands[j])
+		if o.to != nil {
+			n := note.Note{Value: o.value, Asset: p.AssetID, Rho: nf[j], Rand: rands[j], Memo: o.memo}
+			cts[j], err = note.Encrypt(*o.to, n, p.ChainID, j, cm[j])
 		} else {
 			cts[j], err = note.Dummy(p.ChainID, j, cm[j])
 		}
@@ -150,7 +193,7 @@ func BuildUnshield(p UnshieldParams) (*UnshieldResult, error) {
 	req := proverRequest{
 		ChainID: p.ChainID, AddressPrefix: p.AddressPrefix, Denom: p.Denom, AssetID: p.AssetID,
 		Submitter: p.Submitter, Recipient: p.Recipient, Anchor: p.Anchor,
-		VPubOut: p.Amount, Fee: p.Fee, Inputs: in[:], Outputs: outs,
+		VPubOut: p.VPubOut, Fee: p.Fee, Inputs: in[:], Outputs: outs,
 		Ciphertexts: []string{b64(cts[0]), b64(cts[1])},
 	}
 	body, err := json.Marshal(req)
@@ -192,7 +235,7 @@ func BuildUnshield(p UnshieldParams) (*UnshieldResult, error) {
 	u := func(v uint64) string { return strconv.FormatUint(v, 10) }
 	if m.Type != "/lucidchain.shield.v1.MsgShieldedTransfer" ||
 		m.Submitter != p.Submitter || m.Recipient != p.Recipient || m.Denom != p.Denom ||
-		m.VPubIn != "0" || m.VPubOut != u(p.Amount) || m.Fee != u(p.Fee) ||
+		m.VPubIn != "0" || m.VPubOut != u(p.VPubOut) || m.Fee != u(p.Fee) ||
 		m.Anchor != b64(digestLE(p.Anchor)) ||
 		!slices.Equal(m.Nullifiers, []string{b64(digestLE(nf[0])), b64(digestLE(nf[1]))}) ||
 		!slices.Equal(m.CmOut, []string{b64(digestLE(cm[0])), b64(digestLE(cm[1]))}) ||
@@ -208,5 +251,5 @@ func BuildUnshield(p UnshieldParams) (*UnshieldResult, error) {
 	if hex.EncodeToString(bind[:]) != resp.Binding {
 		return nil, errors.New("binding differs between Go and the prover")
 	}
-	return &UnshieldResult{Message: resp.Message, Change: change}, nil
+	return &spent{message: resp.Message, rands: rands}, nil
 }

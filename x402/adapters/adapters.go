@@ -120,6 +120,7 @@ func (p *SDKTxParser) Parse(raw []byte) (res *facilitator.ParsedTx, err error) {
 			out.From, out.To, out.Denom = st.Submitter, st.Recipient, st.Denom
 			out.Amount = new(big.Int).SetUint64(st.VPubOut)
 			out.PublicIn = st.VPubIn
+			out.CmOut, out.Nullifiers = st.CmOut, st.Nullifiers
 		}
 		if send, ok := msgs[0].(*banktypes.MsgSend); ok {
 			out.From, out.To = send.FromAddress, send.ToAddress

@@ -34,6 +34,7 @@ const (
 	ReasonAlreadySettled       = "already_settled"
 	ReasonUnsupportedFlow      = "unsupported_flow"
 	ReasonUnknownReference     = "unknown_reference"
+	ReasonBadDisclosure        = "invalid_disclosure"
 	ReasonAcceptedMismatch     = "invalid_payment_requirements"
 )
 
@@ -87,6 +88,10 @@ type Policy struct {
 	SponsorAddr string
 	// MinFeeBalance is added to the amount when the payer pays fees.
 	MinFeeBalance *big.Int
+
+	// ShieldAssetID is the asset id x/shield params register for Asset. It is
+	// needed by the "shielded" method only.
+	ShieldAssetID uint32
 
 	// Flows lists the accepted flows. Empty means "send" only.
 	Flows map[string]bool
@@ -206,7 +211,11 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 
 	// 10. payTo must not be a module account. Bank's blocked list is narrower
 	// than the set of module accounts (gov, ibc transfer, ica, ...).
-	isMod, err := v.Chain.IsModuleAccount(ctx, pr.PayTo)
+	// A shielded payTo is not a chain account.
+	var isMod bool
+	if flowOf(pr) != FlowShielded {
+		isMod, err = v.Chain.IsModuleAccount(ctx, pr.PayTo)
+	}
 	if err != nil {
 		return nil, invalid(ReasonInternal)
 	}
@@ -225,7 +234,7 @@ func (v *Verifier) verify(ctx context.Context, req VerifyRequest) (*ParsedTx, Ve
 		return nil, invalid(ReasonInternal)
 	}
 	need := new(big.Int).Set(want)
-	if flowOf(pr) == FlowUnshield {
+	if flowOf(pr) != FlowSend {
 		need.SetInt64(0) // paid from the shielded pool; the signer only owes the tx fee
 	}
 	if v.Policy.SponsorAddr == "" && v.Policy.MinFeeBalance != nil {
@@ -292,7 +301,7 @@ func (v *Verifier) checkTxMatches(pr PaymentRequirements, pp PaymentPayload, tx 
 	if !v.flowAllowed(flow) {
 		return nil, ReasonUnsupportedFlow
 	}
-	if flow == FlowUnshield {
+	if flow != FlowSend {
 		msgType = MsgShieldedTypeURL
 	}
 	if tx.MsgCount != 1 || tx.MsgTypeURL != msgType || tx.SignerCount != 1 || tx.PublicIn != 0 {
@@ -303,14 +312,21 @@ func (v *Verifier) checkTxMatches(pr PaymentRequirements, pp PaymentPayload, tx 
 	}
 
 	// 5. Recipient and amount: "exact" means exactly what was required.
-	if tx.To != pr.PayTo {
+	if flow != FlowShielded && tx.To != pr.PayTo {
 		return nil, ReasonRecipientMismatch
 	}
 	if len(pr.Amount) == 0 || len(pr.Amount) > maxAmountDigits {
 		return nil, ReasonAmountMismatch
 	}
 	want, ok := new(big.Int).SetString(pr.Amount, 10)
-	if !ok || want.Sign() <= 0 || tx.Amount == nil || tx.Denom != pr.Asset || tx.Amount.Cmp(want) != 0 {
+	if !ok || want.Sign() <= 0 {
+		return nil, ReasonAmountMismatch
+	}
+	if flow == FlowShielded {
+		if reason := v.checkShieldedPayment(pr, pp, tx, want); reason != "" {
+			return nil, reason
+		}
+	} else if tx.Amount == nil || tx.Denom != pr.Asset || tx.Amount.Cmp(want) != 0 {
 		return nil, ReasonAmountMismatch
 	}
 
@@ -376,7 +392,7 @@ func (v *Verifier) flowAllowed(flow string) bool {
 	if len(v.Policy.Flows) == 0 {
 		return flow == FlowSend
 	}
-	return (flow == FlowSend || flow == FlowUnshield) && v.Policy.Flows[flow]
+	return (flow == FlowSend || flow == FlowUnshield || flow == FlowShielded) && v.Policy.Flows[flow]
 }
 
 // payloadBytes returns the signed tx a payload carries or refers to, or a reason code.

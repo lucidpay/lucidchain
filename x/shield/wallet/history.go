@@ -15,6 +15,8 @@ type History struct {
 	leaves map[uint64]zk.Digest
 	spent  map[zk.Digest]bool
 	found  map[uint64]Found
+
+	transfers []transfer
 }
 
 func NewHistory() *History {
@@ -42,38 +44,52 @@ func (h *History) Add(raw []byte, keys *note.Keys, chainID string, assets map[st
 		if err != nil {
 			return err
 		}
-		for _, e := range evs {
-			switch e.Type {
-			case "shield_note":
-				cm, err := digestFromHex(e.Attrs["commitment"])
-				if err != nil {
-					return err
-				}
-				i, err := strconv.ParseUint(e.Attrs["index"], 10, 64)
-				if err != nil {
-					return err
-				}
-				if old, ok := h.leaves[i]; ok && old != cm {
-					return fmt.Errorf("two different commitments at leaf %d: mixed chains?", i)
-				}
-				h.leaves[i] = cm
-			case "shield_transfer":
-				for _, k := range []string{"nullifier_0", "nullifier_1"} {
-					nf, err := digestFromHex(e.Attrs[k])
-					if err != nil {
-						return err
-					}
-					h.spent[nf] = true
-				}
-			}
-		}
-		found, err := Scan(keys, chainID, assets, evs)
-		if err != nil {
+		if err := h.addEvents(evs, keys, chainID, assets); err != nil {
 			return err
 		}
-		for _, f := range found {
-			h.found[f.Index] = f
+	}
+	return nil
+}
+
+// addEvents records one transaction.
+func (h *History) addEvents(evs []Event, keys *note.Keys, chainID string, assets map[string]uint32) error {
+	var indexes []uint64
+	for _, e := range evs {
+		switch e.Type {
+		case "shield_note":
+			cm, err := digestFromHex(e.Attrs["commitment"])
+			if err != nil {
+				return err
+			}
+			i, err := strconv.ParseUint(e.Attrs["index"], 10, 64)
+			if err != nil {
+				return err
+			}
+			if old, ok := h.leaves[i]; ok && old != cm {
+				return fmt.Errorf("two different commitments at leaf %d: mixed chains?", i)
+			}
+			h.leaves[i] = cm
+			indexes = append(indexes, i)
+		case "shield_transfer":
+			t := transfer{indexes: indexes}
+			indexes = nil
+			for n, k := range []string{"nullifier_0", "nullifier_1"} {
+				nf, err := digestFromHex(e.Attrs[k])
+				if err != nil {
+					return err
+				}
+				h.spent[nf] = true
+				t.nullifiers[n] = nf
+			}
+			h.transfers = append(h.transfers, t)
 		}
+	}
+	found, err := Scan(keys, chainID, assets, evs)
+	if err != nil {
+		return err
+	}
+	for _, f := range found {
+		h.found[f.Index] = f
 	}
 	return nil
 }

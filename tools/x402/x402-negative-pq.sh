@@ -100,10 +100,11 @@ mkreq() {
   jq -n --arg tx "$1" --arg kt "$2" --arg net "$3" --arg payto "$4" --arg amt "$5" \
         --arg asset "$6" --arg pid "$7" --argjson mt "$MAX_TIMEOUT_SECONDS" '{
     x402Version: 2,
-    paymentPayload: {x402Version: 2, scheme: "exact", network: $net,
-      payload: {transport: "inline", keyType: $kt, tx: $tx}},
     paymentRequirements: {scheme: "exact", network: $net, amount: $amt, asset: $asset,
-      payTo: $payto, maxTimeoutSeconds: $mt, extra: {flow: "send", paymentId: $pid}}}'
+      payTo: $payto, maxTimeoutSeconds: $mt,
+      extra: {assetTransferMethod: "send", paymentId: $pid}}}
+  | .paymentPayload = {x402Version: 2, accepted: .paymentRequirements,
+      payload: {transport: "inline", keyType: $kt, tx: $tx}}'
 }
 
 post() { curl -sS -m 30 -H "Authorization: Bearer $TOKEN" -d @"$2" "$FAC/$1"; }
@@ -161,7 +162,8 @@ if build c1; then
   mkreq "$TXB64" $PQT "cosmos:some-other-chain-1" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" > "$W/c5.json"
   expect_reject "wrong network" unsupported_network "$W/c5.json"
 
-  jq '.paymentRequirements.scheme = "upto"' "$W/c1.json" | jq --arg a "$AMOUNT" '.paymentRequirements.amount = $a' > "$W/c6.json"
+  mkreq "$TXB64" $PQT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" \
+    | jq '.paymentRequirements.scheme = "upto" | .paymentPayload.accepted.scheme = "upto"' > "$W/c6.json"
   expect_reject "wrong scheme" unsupported_scheme "$W/c6.json"
 
   mkreq "$TXB64" $PQT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" \
@@ -175,6 +177,11 @@ if build c1; then
   mkreq "$TXB64" $PQT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" \
     | jq '.paymentPayload.payload.transport = "reference"' > "$W/c7.json"
   expect_reject "unsupported transport" unsupported_transport "$W/c7.json"
+
+  # What the client says it accepted must be what the server asks for.
+  mkreq "$TXB64" $PQT "cosmos:$CHAIN" "$PAYTO" "$AMOUNT" "$DENOM" "$(pid_of c1)" \
+    | jq '.paymentPayload.accepted.amount = "1"' > "$W/c10.json"
+  expect_reject "accepted differs from requirements" invalid_payment_requirements "$W/c10.json"
 
   # Classical key types must be refused. These use a PQ-signed tx that CLAIMS a
   # classical type, so no classical key is ever created. The exact reason string

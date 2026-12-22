@@ -286,6 +286,7 @@ func buildHandler(res Resolved, token string, set *adapterSet) http.Handler {
 			MemoPrefix:      res.MemoPrefix,
 			MinFeeBalance:   res.MinFeeReserve,
 			Flows:           res.Flows,
+			ShieldAssetID:   res.ShieldAssetID,
 			// SponsorAddr stays empty: sponsored fee mode is not implemented.
 		},
 		Parser: set.parser,
@@ -294,7 +295,7 @@ func buildHandler(res Resolved, token string, set *adapterSet) http.Handler {
 		// Refuse payments whose tx is already on chain (Simulate cannot tell).
 		Lookup: set.broadcaster,
 	}
-	if res.Flows[facilitator.FlowUnshield] {
+	if res.Flows[facilitator.FlowUnshield] || res.Flows[facilitator.FlowShielded] {
 		verifier.Blobs = facilitator.NewBlobStore() // /upload, behind the bearer token
 	}
 	settler := buildSettler(res, set, verifier)

@@ -122,6 +122,12 @@ The chain's unordered-nonce rule is a second line of defence against double sett
 
 The resource server puts `uploadUrl` and `uploadTicket` in `extra`. The payer sends `Authorization: Ticket <ticket>`. The ticket is `b64url(paymentId).expiry.b64url(HMAC-SHA256(secret, "x402-upload-v1\n" network "\n" paymentId "\n" expiry))`, expiring at most 5 minutes ahead. The facilitator accepts one tx per paymentId, only with memo `"x402:" + paymentId`. This record is in memory, so it resets on restart.
 
+### 4.7 Method `shielded`
+
+`extra.assetTransferMethod = "shielded"`, `payTo` is the merchant's `lcshield1...` address. The tx is one unordered `MsgShieldedTransfer` with `v_pub_in == 0`, `v_pub_out == 0`, no recipient and memo `"x402:" + paymentId`, sent by reference. `payload.disclosure` is `{"output": j, "value": "<amount>", "rand": [10 elements]}`. The facilitator requires `value == amount` and `NoteCommitment(payTo key, value, asset id, nullifiers[j], rand) == cm_out[j]`.
+
+The amount and payee stay off chain. The resource server, facilitator and offer see them, and the submitter address is public. The merchant MUST store the disclosure before settlement, because the ciphertext is not verified.
+
 ## 5. Fee modes
 
 | Mode | How | Status |

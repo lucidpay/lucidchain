@@ -50,6 +50,8 @@ type Config struct {
 
 	// Accepted flows: "send", "unshield". Default ["send"].
 	Flows []string `json:"flows"`
+	// x/shield asset id of Asset; required by the "shielded" flow.
+	ShieldAssetID uint32 `json:"shieldAssetId"`
 }
 
 // Resolved is the validated, parsed form of Config.
@@ -68,6 +70,7 @@ type Resolved struct {
 	TLSCertFile     string
 	TLSKeyFile      string
 	Flows           map[string]bool
+	ShieldAssetID   uint32
 	UploadSecret    []byte // from X402_UPLOAD_SECRET, not the config file
 }
 
@@ -205,14 +208,18 @@ func (c Config) Resolve(token string) (Resolved, []string, error) {
 	}
 	r.Flows = map[string]bool{}
 	for _, f := range flows {
-		if f != "send" && f != "unshield" {
-			bad("flows entry %q must be send or unshield", f)
+		if f != "send" && f != "unshield" && f != "shielded" {
+			bad("flows entry %q must be send, unshield or shielded", f)
 		}
 		r.Flows[f] = true
 	}
-	if r.Flows["unshield"] && token == "" {
-		bad("the unshield flow accepts uploads: set X402_FACILITATOR_TOKEN")
+	if (r.Flows["unshield"] || r.Flows["shielded"]) && token == "" {
+		bad("the unshield and shielded flows accept uploads: set X402_FACILITATOR_TOKEN")
 	}
+	if r.Flows["shielded"] && c.ShieldAssetID == 0 {
+		bad("the shielded flow needs shieldAssetId")
+	}
+	r.ShieldAssetID = c.ShieldAssetID
 
 	if len(errs) > 0 {
 		return Resolved{}, warns, errors.Join(errs...)

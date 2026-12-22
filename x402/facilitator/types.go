@@ -21,6 +21,7 @@ const (
 
 	FlowSend     = "send"     // payer signs a single bank MsgSend
 	FlowUnshield = "unshield" // payer spends shielded notes to a transparent payTo
+	FlowShielded = "shielded" // payer creates a private note for the lcshield1... payTo
 
 	TransportInline    = "inline"    // full signed tx inside the payment header
 	TransportReference = "reference" // short reference, tx uploaded to /upload
@@ -42,7 +43,7 @@ type PaymentRequirements struct {
 
 // RequirementsExtra carries the Cosmos-specific scheme parameters.
 type RequirementsExtra struct {
-	Flow       string   `json:"assetTransferMethod,omitempty"` // "send" (default) | "unshield"
+	Flow       string   `json:"assetTransferMethod,omitempty"` // "send" (default) | "unshield" | "shielded"
 	KeyTypes   []string `json:"keyTypes,omitempty"`            // accepted pubkey type URLs
 	Transports []string `json:"transports,omitempty"`          // accepted payload transports
 	FeeMode    string   `json:"feeMode,omitempty"`             // "payer" | "sponsored"
@@ -80,6 +81,8 @@ type CosmosPayload struct {
 	KeyType   string `json:"keyType"`       // pubkey type URL the payer signed with
 	Tx        string `json:"tx,omitempty"`  // base64 TxRaw (inline)
 	Ref       string `json:"ref,omitempty"` // reference id (reference)
+	// Disclosure is required by the "shielded" method only.
+	Disclosure *Disclosure `json:"disclosure,omitempty"`
 }
 
 // VerifyRequest / SettleRequest share one shape.

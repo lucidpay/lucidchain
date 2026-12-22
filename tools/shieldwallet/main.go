@@ -52,7 +52,7 @@ func trim(b []byte) []byte {
 
 func main() {
 	if len(os.Args) < 2 {
-		die(errors.New("usage: shieldwallet keygen|address|deposit|unshield|scan [flags]"))
+		die(errors.New("usage: shieldwallet keygen|address|deposit|unshield|transfer|consolidate|balance|scan [flags]"))
 	}
 	cmd, args := os.Args[1], os.Args[2:]
 	fs := flag.NewFlagSet(cmd, flag.ExitOnError)
@@ -126,6 +126,8 @@ func main() {
 		writeJSON(*noteOut, map[string]any{"value": res.Note.Value, "asset": res.Note.Asset, "denom": *denom,
 			"note": "pending: index is learned from the chain; run `scan` on the tx result"}, 0o600)
 		fmt.Printf("wrote %s (unsigned). Next: sign it with your account key, then broadcast.\n", *out)
+	case "transfer", "consolidate", "balance":
+		runSpend(cmd, fs, seedFile, args)
 	case "unshield":
 		chain := fs.String("chain-id", "", "chain id")
 		prefix := fs.String("address-prefix", "cosmos", "bech32 prefix")
