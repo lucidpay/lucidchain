@@ -1283,14 +1283,18 @@ $SW deposit --seed-file $SEED \
 
 lucidchaind tx sign $DEP --from $KEY --chain-id "$CHAIN" --output-document $WORK/json/signed_$STAMP.json
 shield_bcast $WORK/json/signed_$STAMP.json
+[ -n "$TXHASH" ] && echo "$TXHASH" > $WORK/out/last_deposit_txhash   # used by Step 2
 echo $DEP > $WORK/json/last_deposit_path               # remembered for the replay test
 ```
+
+
 
 ### Step 2: Re-check any transaction by hash
 
 ```bash
 source ~/tmp_workarea/shield_env.sh
-shield_check <tx_id>   # paste the real 64-char hash
+shield_check "$(cat $WORK/out/last_deposit_txhash)"   # last deposit from Step 1
+# for any other transaction: shield_check <txhash>
 ```
 
 ### Step 3: Test, replay (double spend)
