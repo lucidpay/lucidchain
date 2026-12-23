@@ -10,6 +10,11 @@
 #   ./x402-negative-pq.sh
 set -uo pipefail
 
+# Temporary files stay under the work area, with or without env.sh sourced.
+WORKAREA="${WORK:-$HOME/tmp_workarea}"
+mkdir -p "$WORKAREA/tmp"
+export TMPDIR="$WORKAREA/tmp"
+
 BIN=${BIN:-lucidchaind}
 CHAIN=${CHAIN:-my-testnet-1}
 NODE=${NODE:-tcp://localhost:26657}

@@ -15,7 +15,7 @@ If you have already run the node in mixed mode, you will need to reset all inclu
 
 ## 0. Node home and variables
 
-The node home is the default, `~/.lucidchain`. There is no separate QR home and no `--home` flag or `env.sh` to source, so plain `lucidchaind` targets the chain.
+The node home is the default, `~/.lucidchain`. There is no separate QR home and no `--home` flag, so plain `lucidchaind` targets the chain. The only file to source is `~/tmp_workarea/env.sh` (see "Set up the work area").
 
 **The home must start clean.** An existing `~/.lucidchain` from classical dev holds classical keys, a classical genesis and consensus key, which this policy forbids. Move it aside before `init` (do not just `unsafe-reset-all`, which keeps the keyring and validator key):
 
@@ -25,34 +25,52 @@ mv ~/.lucidchain ~/.lucidchain.classical-old   # then delete it when you no long
 
 Only one chain can run at a time, because they share ports and now share the home path.
 
+The shared variables (`CHAIN`, `DENOM`, gas and fees) are set in `env.sh`, created in the next section. Check the binary is on your path:
+
 ```bash
-export HOME_DIR=$HOME/.lucidchain
-cd ~/go/src/github.com/lucidpay/lucidchain
 type lucidchaind          # must print a path; plain lucidchaind uses ~/.lucidchain
-
-export CHAIN=my-testnet-1
-export FAC=http://localhost:8402
-export X402_FACILITATOR_TOKEN=devtoken
-export DENOM=uxlcd        # (check) see the note below
-
-# ML-DSA verification uses about 1,000,000 gas, so use these for fixed-gas txs.
-export GAS_PQ=1500000
-export FEES_PQ=15000${DENOM}   # must be >= gas x min-gas-price; the guide's node uses min 0
-cd
 ```
 
 **(check) Denom.** The guide this runbook builds on funds genesis with `uxlcd` and sets `minimum-gas-prices = "0uxlcd"`, but many of its commands use `stake` for bonds, deposits and `--gas-prices`. Run `lucidchaind query bank total` and use a denom that really exists. If `stake` is not listed, those commands will fail.
 
 ## Set up the work area
 
-Start by building your work area in your home directory after getting the source code.
+Start by building your work area in your home directory after getting the source code. **Every temporary file in this runbook goes under `~/tmp_workarea`**, so deleting that folder removes them all.
+
+| Folder | Contents |
+|---|---|
+| `json/` | proposal, claim and transaction JSON |
+| `out/` | captured command results, signing flags, shield notes |
+| `runs/` | checkpoint trips and proofs (holds private salts) |
+| `bin/` | locally built binaries |
+| `db/` | x402 facilitator database and resource server records |
+| `x402/` | x402 end-to-end request and transaction files |
+| `secrets/` | x402 upload secret |
+| `tmp/` | scratch files (also used as `TMPDIR`) |
+
+Run this once. **In every new terminal, run `source ~/tmp_workarea/env.sh` first.**
 
 ```bash
-mkdir tmp_workarea
-cd tmp_workarea
-mkdir json
-mkdir out
-cd
+mkdir -p ~/tmp_workarea
+cat << 'EOF' > ~/tmp_workarea/env.sh
+export WORK=$HOME/tmp_workarea
+export REPO=$HOME/go/src/github.com/lucidpay/lucidchain
+export HOME_DIR=$HOME/.lucidchain
+export TMPDIR=$WORK/tmp
+mkdir -p "$WORK"/{json,out,runs,bin,db,x402,secrets,tmp}
+chmod 700 "$WORK/runs" "$WORK/secrets"
+
+# Values already set in the shell are kept.
+export CHAIN=${CHAIN:-my-testnet-1}
+export FAC=${FAC:-http://localhost:8402}
+export X402_FACILITATOR_TOKEN=${X402_FACILITATOR_TOKEN:-devtoken}
+export DENOM=${DENOM:-uxlcd}   # (check) see the denom note in section 0
+
+# ML-DSA verification uses about 1,000,000 gas, so use these for fixed-gas txs.
+export GAS_PQ=${GAS_PQ:-1500000}
+export FEES_PQ=${FEES_PQ:-15000${DENOM}}   # must be >= gas x min-gas-price; the guide's node uses min 0
+EOF
+source ~/tmp_workarea/env.sh
 ```
 
 ## Initialize the blockchain
@@ -93,13 +111,13 @@ lucidchaind genesis collect-gentxs
 
 ```bash
 G=~/.lucidchain/config/genesis.json
-jq '.app_state.sidechain.params.auto_activate = true' "$G" > /tmp/g.json && mv /tmp/g.json "$G"
+jq '.app_state.sidechain.params.auto_activate = true' "$G" > "$WORK/tmp/genesis.json" && mv "$WORK/tmp/genesis.json" "$G"
 ```
 
 ### Add shield asset
 ```bash
 G=~/.lucidchain/config/genesis.json
-jq '.app_state.shield.params.assets = [{"denom": "uxlcd", "asset_id": 1}]' "$G" > /tmp/g.json && mv /tmp/g.json "$G"
+jq '.app_state.shield.params.assets = [{"denom": "uxlcd", "asset_id": 1}]' "$G" > "$WORK/tmp/genesis.json" && mv "$WORK/tmp/genesis.json" "$G"
 ```
 
 ### Set missed checkpoints policy
@@ -108,7 +126,7 @@ jq '.app_state.shield.params.assets = [{"denom": "uxlcd", "asset_id": 1}]' "$G" 
 G=~/.lucidchain/config/genesis.json
 jq '.app_state.sidechain.params.missed_checkpoint_policy_by_tier = []
   | .app_state.sidechain.params.missed_checkpoint_grace_seconds = "30"
-  | .app_state.sidechain.params.max_block_gap_seconds = "600"' "$G" > /tmp/g.json && mv /tmp/g.json "$G"
+  | .app_state.sidechain.params.max_block_gap_seconds = "600"' "$G" > "$WORK/tmp/genesis.json" && mv "$WORK/tmp/genesis.json" "$G"
 unset G
 
 ```
@@ -144,7 +162,7 @@ With the default genesis the governance voting period is 48 hours, so each propo
 # go back to home directory
 
 G=~/.lucidchain/config/genesis.json
-jq '.app_state.gov.params.voting_period = "60s" | .app_state.gov.params.expedited_voting_period = "30s"' "$G" > /tmp/g.json && mv /tmp/g.json "$G"
+jq '.app_state.gov.params.voting_period = "60s" | .app_state.gov.params.expedited_voting_period = "30s"' "$G" > "$WORK/tmp/genesis.json" && mv "$WORK/tmp/genesis.json" "$G"
 ```
 
 ### Add the attestor schema
@@ -164,7 +182,7 @@ jq '.app_state.attestor.schemas = [
     "dispute_window_seconds": "86400",
     "active": true
   }
-]' "$G" > /tmp/g.json && mv /tmp/g.json "$G"
+]' "$G" > "$WORK/tmp/genesis.json" && mv "$WORK/tmp/genesis.json" "$G"
 
 unset G
 # validate the genesis file
@@ -186,14 +204,7 @@ lucidchaind start
 
 
 ```bash
-export CHAIN=my-testnet-1
-export FAC=http://localhost:8402
-export X402_FACILITATOR_TOKEN=devtoken
-export DENOM=uxlcd        # (check) see the note below
-
-# ML-DSA verification uses about 1,000,000 gas, so use these for fixed-gas txs.
-export GAS_PQ=1500000
-export FEES_PQ=15000${DENOM}   # must be >= gas x min-gas-price; the guide's node uses min 0
+source ~/tmp_workarea/env.sh
 
 # Verifier registration through governance. Currently we intentionaly register the verifier through genesis
 # Tier 3 to be activated at a later stage to reduce minimum hardware requirements / running costs at the early stages
@@ -201,8 +212,8 @@ export FEES_PQ=15000${DENOM}   # must be >= gas x min-gas-price; the guide's nod
 
 #cd ~/go/src/github.com/lucidpay/lucidchain
 #export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
-#./tools/gen-vk/bind-av-zone-root.sh proposal ~/tmp_workarea/json/bind-av-zone.json
-#lucidchaind tx gov submit-proposal ~/tmp_workarea/json/bind-av-zone.json --from validator \
+#./tools/gen-vk/bind-av-zone-root.sh proposal $WORK/json/bind-av-zone.json
+#lucidchaind tx gov submit-proposal $WORK/json/bind-av-zone.json --from validator \
 #  --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 #sleep 7
 #PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
@@ -245,7 +256,7 @@ lucidchaind tx sidechain register-sidechain \
 export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
 
 # exempt: strikes are recorded, nothing is burned and it is never suspended
-cat << EOF > ~/tmp_workarea/json/sidechain-policy-exempt.json
+cat << EOF > $WORK/json/sidechain-policy-exempt.json
 {
   "messages": [{
     "@type": "/lucidchain.sidechain.v1.MsgSetSidechainMissedPolicy",
@@ -273,7 +284,7 @@ EOF
 # clear the override (back to the tier policy): omit the "policy" field
 
 
-lucidchaind tx gov submit-proposal ~/tmp_workarea/json/sidechain-policy-exempt.json --from validator \
+lucidchaind tx gov submit-proposal $WORK/json/sidechain-policy-exempt.json --from validator \
   --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 7   # long enough for inclusion in a block
@@ -289,7 +300,7 @@ lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 \
 ```bash
 
 export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
-cat << EOF > ~/tmp_workarea/json/sidechain-policy-penalize.json
+cat << EOF > $WORK/json/sidechain-policy-penalize.json
 {
   "messages": [{
     "@type": "/lucidchain.sidechain.v1.MsgSetSidechainMissedPolicy",
@@ -308,7 +319,7 @@ cat << EOF > ~/tmp_workarea/json/sidechain-policy-penalize.json
   "summary": "Opt in to automatic missed-checkpoint penalties."
 }
 EOF
-lucidchaind tx gov submit-proposal ~/tmp_workarea/json/sidechain-policy-penalize.json --from validator --chain-id my-testnet-1 --yes
+lucidchaind tx gov submit-proposal $WORK/json/sidechain-policy-penalize.json --from validator --chain-id my-testnet-1 --yes
 sleep 7
 PID=$(lucidchaind query gov proposals -o json | jq -r '.proposals[-1].id')
 lucidchaind tx gov vote "$PID" yes --from validator --chain-id my-testnet-1 --yes
@@ -325,9 +336,9 @@ Upgrade to attested and deposit 4000000uxlcd on top of existing 1000000uxlcd  = 
 ```bash
 
 lucidchaind tx sidechain upgrade-tier hospitality-platform-01 attested 4000000uxlcd \
-  --from validator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --yes -o json | tee /tmp/upgrade.json
+  --from validator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --yes -o json | tee "$WORK/out/upgrade.json"
 sleep 6
-lucidchaind query tx $(jq -r .txhash /tmp/upgrade.json) | grep -E "^code|raw_log|sidechain_tier_upgraded|previous_tier|new_tier"
+lucidchaind query tx $(jq -r .txhash "$WORK/out/upgrade.json") | grep -E "^code|raw_log|sidechain_tier_upgraded|previous_tier|new_tier"
 lucidchaind query sidechain sidechain hospitality-platform-01 | grep -E "tier|status|amount"
 
 ```
@@ -336,9 +347,9 @@ Upgrade to proven  and deposit 5000000uxlcd on top of exisitng 4000000uxlcd on t
 
 ```bash
 lucidchaind tx sidechain upgrade-tier hospitality-platform-01 proven 5000000uxlcd \
-  --from validator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --yes -o json | tee /tmp/upgrade.json
+  --from validator --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --yes -o json | tee "$WORK/out/upgrade.json"
 sleep 6
-lucidchaind query tx $(jq -r .txhash /tmp/upgrade.json) | grep -E "^code|raw_log|sidechain_tier_upgraded|previous_tier|new_tier"
+lucidchaind query tx $(jq -r .txhash "$WORK/out/upgrade.json") | grep -E "^code|raw_log|sidechain_tier_upgraded|previous_tier|new_tier"
 lucidchaind query sidechain sidechain hospitality-platform-01 | grep -E "tier|status|amount"
 ```
 
@@ -373,7 +384,7 @@ else
   echo "STOP: $OUT"
 fi
 
-RUN=~/tmp_workarea/runs/$SC/seq-$SEQ
+RUN=$WORK/runs/$SC/seq-$SEQ
 SPEC=$RUN/trip.txt
 POINTER="local://trip-$SEQ"
 mkdir -p "$RUN" && chmod 700 "$RUN"
@@ -579,7 +590,7 @@ Activation is governance-only:
 
 ```bash
 export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
-cat << EOF > ~/tmp_workarea/json/activate-attestor.json
+cat << EOF > $WORK/json/activate-attestor.json
 {
   "messages": [{"@type": "/lucidchain.attestor.v1.MsgActivateAttestor",
     "authority": "$GOV_ADDRESS", "id": "kyc-attestor-01"}],
@@ -590,15 +601,15 @@ cat << EOF > ~/tmp_workarea/json/activate-attestor.json
 }
 EOF
 
-lucidchaind tx gov submit-proposal ~/tmp_workarea/json/activate-attestor.json --from validator \
-  --chain-id $CHAIN --gas auto --gas-adjustment 1.5 --yes -o json | tee /tmp/submit.json
+lucidchaind tx gov submit-proposal $WORK/json/activate-attestor.json --from validator \
+  --chain-id $CHAIN --gas auto --gas-adjustment 1.5 --yes -o json | tee "$WORK/out/submit.json"
 ```
 
 `code: 0` only means the tx passed the mempool check. After it is included, read the proposal ID from the events rather than taking the last list entry:
 
 ```bash
 sleep 7
-PID=$(lucidchaind q tx "$(jq -r .txhash /tmp/submit.json)" -o json \
+PID=$(lucidchaind q tx "$(jq -r .txhash "$WORK/out/submit.json")" -o json \
   | jq -r '.events[] | select(.type=="submit_proposal") | .attributes[] | select(.key=="proposal_id") | .value')
 echo "proposal id: $PID"
 # fallback: highest ID, not last position
@@ -638,7 +649,7 @@ Same proposal format as step 1, with this message:
 
 ```bash
 export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
-cat << EOF > ~/tmp_workarea/json/approve-attestor.json
+cat << EOF > $WORK/json/approve-attestor.json
 {
   "messages": [{"@type": "/lucidchain.attestor.v1.MsgActivateAttestor",
     "authority": "$GOV_ADDRESS", "id": "acme"}
@@ -649,7 +660,7 @@ cat << EOF > ~/tmp_workarea/json/approve-attestor.json
   "summary": "Proposal to approve attestor"
 }
 EOF
-lucidchaind tx gov submit-proposal ~/tmp_workarea/json/approve-attestor.json --from validator \
+lucidchaind tx gov submit-proposal $WORK/json/approve-attestor.json --from validator \
     --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 sleep 7
 lucidchaind query gov proposals -o json | jq '.proposals[-1] | {id, status}'
@@ -669,12 +680,12 @@ lucidchaind query gov proposals
 
 ### 3. Submit the attestation
 
-The script is `tools/signbytes/submit-attestation.sh`. Copy it to the folder you work in and make it executable with `chmod +x submit-attestation.sh`.
+The script is `tools/signbytes/submit-attestation-pq.sh`. It reads `claim.json` and writes `sigs.json` in `~/tmp_workarea/json`.
 
 First, create a claim:
 
 ```bash
-printf '%s' '{"revenue":"1250000","period":"2026-09"}' > ~/tmp_workarea/json/claim.json
+printf '%s' '{"revenue":"1250000","period":"2026-09"}' > $WORK/json/claim.json
 
 # run the shell script. shell script can be found under tools/signbytes
 chmod +x tools/signbytes/submit-attestation-pq.sh
@@ -686,7 +697,7 @@ tools/signbytes/submit-attestation-pq.sh
 ```
 
 
-### Key rotation for Attestor
+# Key rotation for Attestor
 
 How to rotate an attestor’s signers?
 
@@ -719,17 +730,17 @@ go run ./tools/qr-signrotation \
   -new-key "$(lucidchaind keys show attestorkey3 --pubkey)" \
   -new-key "$(lucidchaind keys show attestorkey4 --pubkey)" \
   -key 0="$K" \
-  > ~/tmp_workarea/json/attestor-rotation-flags.txt
+  > $WORK/out/attestor-rotation-flags.txt
 
 echo "exit=$?"
 unset K
-cat ~/tmp_workarea/json/attestor-rotation-flags.txt
+cat $WORK/out/attestor-rotation-flags.txt
 ```
 
 Do the run
 
 ```bash
-F=~/tmp_workarea/json/attestor-rotation-flags.txt
+F=$WORK/out/attestor-rotation-flags.txt
 
 ROT_ARGS=(--id acme
   --signer-keys "$(lucidchaind keys show attestorkey3 --pubkey)"
@@ -812,7 +823,7 @@ export DISPUTE_ID=$(lucidchaind query txs --query "dispute_raised.attestation_id
   | jq -r '.txs[0].events[] | select(.type=="dispute_raised") | .attributes[] | select(.key=="dispute_id") | .value')
 
 export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
-cat << EOF > ~/tmp_workarea/json/resolution-proposal.json
+cat << EOF > $WORK/json/resolution-proposal.json
 {
   "messages": [{
     "@type": "/lucidchain.attestor.v1.MsgResolveDispute",
@@ -830,7 +841,7 @@ EOF
 ```
 
 ```bash
-lucidchaind tx gov submit-proposal ~/tmp_workarea/json/resolution-proposal.json --from validator \
+lucidchaind tx gov submit-proposal $WORK/json/resolution-proposal.json --from validator \
   --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 7   # long enough for inclusion in a block
@@ -853,7 +864,7 @@ lucidchaind query gov proposal "$PID" -o json | jq '.proposal | {status, failed_
 
 ```bash
 export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
-cat << EOF > ~/tmp_workarea/json/suspend-attestor-proposal.json
+cat << EOF > $WORK/json/suspend-attestor-proposal.json
 {
   "messages": [{
     "@type": "/lucidchain.attestor.v1.MsgSuspendAttestor",
@@ -868,7 +879,7 @@ cat << EOF > ~/tmp_workarea/json/suspend-attestor-proposal.json
 }
 EOF
 
-lucidchaind tx gov submit-proposal ~/tmp_workarea/json/suspend-attestor-proposal.json --from validator \
+lucidchaind tx gov submit-proposal $WORK/json/suspend-attestor-proposal.json --from validator \
   --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 7   # long enough for inclusion in a block
@@ -890,7 +901,7 @@ Only a SUSPENDED attestor can be reinstated. It becomes ACTIVE again.
 
 ```bash
 export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
-cat << EOF > ~/tmp_workarea/json/reinstate-attestor-proposal.json
+cat << EOF > $WORK/json/reinstate-attestor-proposal.json
 {
   "messages": [{
     "@type": "/lucidchain.attestor.v1.MsgReinstateAttestor",
@@ -904,7 +915,7 @@ cat << EOF > ~/tmp_workarea/json/reinstate-attestor-proposal.json
 }
 EOF
 
-lucidchaind tx gov submit-proposal ~/tmp_workarea/json/reinstate-attestor-proposal.json --from validator \
+lucidchaind tx gov submit-proposal $WORK/json/reinstate-attestor-proposal.json --from validator \
   --chain-id my-testnet-1 --gas auto --gas-adjustment 1.5 --gas-prices 0uxlcd --yes
 
 sleep 7   # long enough for inclusion in a block
@@ -953,7 +964,7 @@ OUT=$(go run ./tools/qr-signrotation \
   -new-key "$(lucidchaind keys show sidechainkey6 --pubkey)" \
   -key 0="$K1" \
   -key 1="$K2" \
-  > ~/tmp_workarea/json/rotation-flags.txt)
+  > $WORK/out/sidechain-rotation-flags.txt)
 
 
 echo "exit=$?"
@@ -963,7 +974,7 @@ unset K1 K2
 Do the rotation
 
 ```bash
-F=~/tmp_workarea/json/rotation-flags.txt
+F=$WORK/out/sidechain-rotation-flags.txt
 
 SC_ROT_SIG0=$(grep -o '{"signature":"[^"]*","signer_index":0}' "$F")
 SC_ROT_SIG1=$(grep -o '{"signature":"[^"]*","signer_index":1}' "$F")
@@ -1007,7 +1018,7 @@ You will need to create a proposal file (`sidechain-suspension-proposal.json`).
 
 ```bash
 export GOV_ADDRESS=$(lucidchaind query auth module-account gov -o json | jq -r '.account.value.address')
-cat << EOF > ~/tmp_workarea/json/sidechain-suspension-proposal.json
+cat << EOF > $WORK/json/sidechain-suspension-proposal.json
 {
   "messages": [
     {
@@ -1033,7 +1044,7 @@ send() {
   echo "$res"
 }
 
-RES=$(send gov submit-proposal ~/tmp_workarea/json/sidechain-suspension-proposal.json) &&
+RES=$(send gov submit-proposal $WORK/json/sidechain-suspension-proposal.json) &&
 PID=$(jq -r '.events[] | select(.type=="submit_proposal") | .attributes[] | select(.key=="proposal_id") | .value' <<<"$RES" | head -1) &&
 echo "proposal $PID" &&
 send gov vote "$PID" yes >/dev/null &&
@@ -1055,9 +1066,7 @@ Set the values and record the current state
 export SC=hospitality-platform-01
 SLASH_FRACTION=0.100000000000000000                  # 10%
 REASON="TEST: conflicting checkpoints signed"        # recorded with the proposal; use the real reason
-PROPOSAL=~/tmp_workarea/json/sidechain-slash-proposal.json
-mkdir -p ~/tmp_workarea/json
-
+PROPOSAL=$WORK/json/sidechain-slash-proposal.json
 BEFORE=$(lucidchaind query sidechain sidechain "$SC")
 grep -E "status|tier|amount|bond" <<<"$BEFORE"
 ```
@@ -1156,13 +1165,11 @@ cat << 'EOF' > ~/tmp_workarea/shield_env.sh
 # Usage: source ~/tmp_workarea/shield_env.sh   (first line of every runbook step)
 
 # ---- paths and settings ----
-REPO=~/go/src/github.com/lucidpay/lucidchain
-WORK=~/tmp_workarea
-SW=$REPO/cmd/shieldwallet/shieldwallet
-PROVER=$REPO/cmd/shieldwallet/av-shield-prover
+source ~/tmp_workarea/env.sh   # WORK, REPO, DENOM
+SW=$WORK/bin/shieldwallet
+PROVER=$WORK/bin/av-shield-prover
 SEED=~/.shieldwallet/seed.hex
 KEY=shieldtest
-DENOM=uxlcd
 ASSET_ID=1
 GAS=10000000
 TXFEE=250000uxlcd      # must be >= GAS x minimum-gas-prices
@@ -1223,14 +1230,15 @@ Build the seed
 ```bash
 cd ~/go/src/github.com/lucidpay/lucidchain
 
-go build -o cmd/shieldwallet/shieldwallet ./tools/shieldwallet
-cp rust_reference/target/release/av-shield-prover cmd/shieldwallet/av-shield-prover
-ls -l cmd/shieldwallet/
+source ~/tmp_workarea/env.sh
+go build -o "$WORK/bin/shieldwallet" ./tools/shieldwallet
+cp rust_reference/target/release/av-shield-prover "$WORK/bin/av-shield-prover"
+ls -l "$WORK/bin/"
 
 
 # seed: keep the 0700 directory; skip keygen if the seed exists
 mkdir -p -m 700 ~/.shieldwallet
-[ -f ~/.shieldwallet/seed.hex ] || cmd/shieldwallet/shieldwallet keygen --seed-file ~/.shieldwallet/seed.hex
+[ -f ~/.shieldwallet/seed.hex ] || "$WORK/bin/shieldwallet" keygen --seed-file ~/.shieldwallet/seed.hex
 ```
 
 Create a testshield key and fund it
@@ -1392,7 +1400,7 @@ lucidchaind q bank balances $(lucidchaind keys show $KEY -a) -o json | jq -c '.b
 ### Step 8: Cleanup (optional)
 
 ```bash
-rm -f ~/tmp_workarea/json/{tx2,tx2_bad,tx2_garbage,bad,garbage,replay}.json
+rm -f $WORK/json/{tx2,tx2_bad,tx2_garbage,bad,garbage,replay}.json
 ```
 
 # x402
@@ -1404,11 +1412,12 @@ Run the facilitator
 
 ```bash
 cd ~/go/src/github.com/lucidpay/lucidchain
-(umask 077; openssl rand -hex 32 > ~/.x402_upload_secret)
-export X402_UPLOAD_SECRET=$(cat ~/.x402_upload_secret)
+source ~/tmp_workarea/env.sh
+(umask 077; openssl rand -hex 32 > "$WORK/secrets/x402_upload_secret")
+export X402_UPLOAD_SECRET=$(cat "$WORK/secrets/x402_upload_secret")
 ss -ltnp 'sport = :8402'    # should show no process
 X402_FACILITATOR_TOKEN=devtoken go run ./cmd/x402facilitator \
-  -config cmd/x402facilitator/x402-facilitator.json -bech32-prefix cosmos -store sqlite:../x402.db
+  -config cmd/x402facilitator/x402-facilitator.json -bech32-prefix cosmos -store "sqlite:$WORK/db/x402.db"
 ```
 
 Open a new terminal. 
@@ -1439,6 +1448,7 @@ Execute a transaction
 *Unordered txs: tx sign run online stamps the account's current sequence, which the chain rejects (ADR 070). Sign with --offline --account-number <n> --sequence 0 instead, and don't pass --unordered to tx sign; the unsigned file already carries it.*
 
 ```bash
+source ~/tmp_workarea/env.sh
 # execute the script
 export X402_FACILITATOR_TOKEN=devtoken
 chmod +x ./tools/x402/x402-e2e-pq.sh
@@ -1448,11 +1458,13 @@ DENOM=uxlcd ./tools/x402/x402-e2e-pq.sh
 Run the x402 resource
 
 ```bash
-cd ~/go/src/github.com/lucidpay/lucidchain
+source ~/tmp_workarea/env.sh
+cd $REPO
 go test ./cmd/x402resource
-export X402_UPLOAD_SECRET=$(cat ~/.x402_upload_secret)
+export X402_UPLOAD_SECRET=$(cat "$WORK/secrets/x402_upload_secret")
 X402_FACILITATOR_TOKEN=devtoken go run ./cmd/x402resource \
-  -pay-to "$(lucidchaind keys show payee -a)"
+  -pay-to "$(lucidchaind keys show payee -a)" \
+  -records "$WORK/db/x402-records"
 
 ```
 
@@ -1460,6 +1472,8 @@ Open a new terminal.
 
 
 ```bash
+source ~/tmp_workarea/env.sh
+cd $REPO
 bash tools/x402/x402-client-e2e.sh send
 bash tools/x402/x402-client-e2e.sh unshield
 ```
@@ -1476,7 +1490,13 @@ DENOM=uxlcd ./tools/x402/x402-negative-pq.sh
 
 # Clean up
 
+Stop the node, facilitator and resource server first. This deletes every temporary file, including the checkpoint salts and trips, which cannot be recreated. It does not touch `~/.lucidchain` (chain and keyring) or `~/.shieldwallet` (wallet seed).
+
 ```bash
-shred -u /tmp/trip.txt $OUT/trip.txt   # holds the private salt
-history -c                             # clears the exported key material
+find ~/tmp_workarea/runs ~/tmp_workarea/secrets -type f -exec shred -u {} +   # private salts and secret
+rm -rf ~/tmp_workarea
+unset TMPDIR WORK
+history -c
 ```
+
+Close any other terminals that sourced `env.sh`, because their `TMPDIR` no longer exists.

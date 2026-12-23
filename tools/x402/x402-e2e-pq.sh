@@ -19,6 +19,13 @@
 #   - jq and curl installed.
 set -euo pipefail
 
+# Temporary files stay under the work area, with or without env.sh sourced.
+WORKAREA="${WORK:-$HOME/tmp_workarea}"
+mkdir -p "$WORKAREA/tmp"
+export TMPDIR="$WORKAREA/tmp"
+X402_DIR="${X402_DIR:-$WORKAREA/x402}"
+mkdir -p "$X402_DIR"
+
 BIN=${BIN:-lucidchaind}
 CHAIN=${CHAIN:-my-testnet-1}            # must equal the chain-id in the facilitator's network
 NODE=${NODE:-tcp://localhost:26657}
@@ -65,21 +72,21 @@ ACCNUM=$($BIN q auth account-info "$ADDR" --node "$NODE" -o json | jq -r '.info.
 $BIN tx bank send "$PAYER" "$PAYTO" "${AMOUNT}${DENOM}" \
   --unordered --timeout-duration "$TIMEOUT" --note "x402:$PID" \
   --gas "$GAS" --fees "$FEES" --chain-id "$CHAIN" --node "$NODE" \
-  --generate-only > pq.unsigned.json
+  --generate-only > "$X402_DIR/pq.unsigned.json"
 
 # Online signing fills in the on-chain sequence even for unordered txs, so sign
 # offline with sequence 0. The unsigned file already carries unordered=true and
 # the timeout. Do not add --unordered here: it is mutually exclusive with --sequence.
-$BIN tx sign pq.unsigned.json --from "$PAYER" --chain-id "$CHAIN" \
+$BIN tx sign "$X402_DIR/pq.unsigned.json" --from "$PAYER" --chain-id "$CHAIN" \
   --offline --account-number "$ACCNUM" --sequence 0 \
-  --sign-mode direct > pq.signed.json
+  --sign-mode direct > "$X402_DIR/pq.signed.json"
 
 echo "sanity (expect unordered=true, sequence \"0\"):"
-jq '{unordered: .body.unordered, timeout: .body.timeout_timestamp, memo: .body.memo, sequence: .auth_info.signer_infos[0].sequence}' pq.signed.json
+jq '{unordered: .body.unordered, timeout: .body.timeout_timestamp, memo: .body.memo, sequence: .auth_info.signer_infos[0].sequence}' "$X402_DIR/pq.signed.json"
 jq -e '.body.unordered == true and ((.auth_info.signer_infos[0].sequence // "0") == "0")' \
-  pq.signed.json >/dev/null || { echo "bad unordered/sequence" >&2; exit 1; }
+  "$X402_DIR/pq.signed.json" >/dev/null || { echo "bad unordered/sequence" >&2; exit 1; }
 
-TX=$($BIN tx encode pq.signed.json)                 # base64 TxRaw = the payload "tx" field
+TX=$($BIN tx encode "$X402_DIR/pq.signed.json")                 # base64 TxRaw = the payload "tx" field
 echo "tx size (base64 chars): ${#TX}"               # ML-DSA-65 txs are large (~1.9 KB key + ~3.3 KB signature)
 
 jq -n --arg tx "$TX" --arg kt "$KEYTYPE" --arg net "cosmos:$CHAIN" \
@@ -90,33 +97,33 @@ jq -n --arg tx "$TX" --arg kt "$KEYTYPE" --arg net "cosmos:$CHAIN" \
     payTo: $payto, maxTimeoutSeconds: $mt,
     extra: {assetTransferMethod: "send", paymentId: $pid}}}
   | .paymentPayload = {x402Version: 2, accepted: .paymentRequirements,
-    payload: {transport: "inline", keyType: $kt, tx: $tx}}' > pq.req.json
+    payload: {transport: "inline", keyType: $kt, tx: $tx}}' > "$X402_DIR/pq.req.json"
 
 BEFORE=$($BIN q bank balances "$PAYTO" --node "$NODE" -o json | jq -c .balances)
 echo "payee balance before: $BEFORE"
 
 echo "--- /verify"
-curl -sS -H "Authorization: Bearer $TOKEN" -d @pq.req.json "$FAC/verify"; echo
+curl -sS -H "Authorization: Bearer $TOKEN" -d @"$X402_DIR/pq.req.json" "$FAC/verify"; echo
 
 echo "--- /settle"
-OUT=$(curl -sS -H "Authorization: Bearer $TOKEN" -d @pq.req.json "$FAC/settle")
+OUT=$(curl -sS -H "Authorization: Bearer $TOKEN" -d @"$X402_DIR/pq.req.json" "$FAC/settle")
 echo "$OUT"
 
 echo "--- /settle again (must be REFUSED with already_settled; never a second success)"
-curl -sS -H "Authorization: Bearer $TOKEN" -d @pq.req.json "$FAC/settle"; echo
+curl -sS -H "Authorization: Bearer $TOKEN" -d @"$X402_DIR/pq.req.json" "$FAC/settle"; echo
 
 echo "--- /verify after settling (must now be invalid: the tx is already on chain)"
-curl -sS -H "Authorization: Bearer $TOKEN" -d @pq.req.json "$FAC/verify"; echo
+curl -sS -H "Authorization: Bearer $TOKEN" -d @"$X402_DIR/pq.req.json" "$FAC/verify"; echo
 
 HASH=$(echo "$OUT" | jq -r '.transaction // empty')
 if [ -n "$HASH" ]; then
   echo "--- on-chain result (expect code 0)"
-  $BIN q tx "$HASH" --node "$NODE" -o json > pq.onchain.json
-  jq '{height, code, txhash, raw_log}' pq.onchain.json
+  $BIN q tx "$HASH" --node "$NODE" -o json > "$X402_DIR/pq.onchain.json"
+  jq '{height, code, txhash, raw_log}' "$X402_DIR/pq.onchain.json"
 
   # The signer key type recorded on chain must be ML-DSA-65. The JSON path is an
   # assumption; if it is absent the check is skipped, not failed.
-  ONCHAIN_TYPE=$(jq -r '.tx.auth_info.signer_infos[0].public_key."@type" // empty' pq.onchain.json)
+  ONCHAIN_TYPE=$(jq -r '.tx.auth_info.signer_infos[0].public_key."@type" // empty' "$X402_DIR/pq.onchain.json")
   if [ -n "$ONCHAIN_TYPE" ] && [ "$ONCHAIN_TYPE" != "$KEYTYPE" ]; then
     echo "FAIL: on-chain signer key type is $ONCHAIN_TYPE, expected $KEYTYPE" >&2
     exit 1

@@ -12,6 +12,11 @@
 #   num_public_inputs defaults to 43 for plonky3-* (7 otherwise).
 set -euo pipefail
 
+# Temporary files stay under the work area, with or without env.sh sourced.
+WORKAREA="${WORK:-$HOME/tmp_workarea}"
+mkdir -p "$WORKAREA/tmp"
+export TMPDIR="$WORKAREA/tmp"
+
 GENESIS="${1:-$HOME/.lucidchain/config/genesis.json}"
 VK_FILE="${2:-vk.bin}"
 ID="${3:-groth16-bn254}"
@@ -61,7 +66,8 @@ esac
 # base64 on one line (works with GNU and macOS base64)
 VK_B64="$(base64 < "$VK_FILE" | tr -d '\n')"
 
-BACKUP="$GENESIS.bak.$(date +%Y%m%d-%H%M%S)"
+mkdir -p "$WORKAREA/out"
+BACKUP="$WORKAREA/out/genesis.json.bak.$(date +%Y%m%d-%H%M%S)"
 cp "$GENESIS" "$BACKUP"
 TMP="$(mktemp)"
 

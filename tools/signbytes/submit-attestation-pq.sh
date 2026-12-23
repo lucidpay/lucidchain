@@ -9,6 +9,11 @@
 set -euo pipefail
 umask 077
 
+# Temporary files stay under the work area, with or without env.sh sourced.
+WORKAREA="${WORK:-$HOME/tmp_workarea}"
+mkdir -p "$WORKAREA/tmp"
+export TMPDIR="$WORKAREA/tmp"
+
 BIN="${BIN:-lucidchaind}"
 CHAIN_ID="${CHAIN_ID:-my-testnet-1}"
 OPERATOR_KEY="${OPERATOR_KEY:-attestor-operator}"
@@ -22,7 +27,7 @@ NO_SUBMIT="${NO_SUBMIT:-0}"
 SEQ="${SEQ:-}"
 CHECKPOINT_HASH_HEX="${CHECKPOINT_HASH_HEX:-}"
 REPO="${REPO:-$HOME/go/src/github.com/lucidpay/lucidchain}"
-JSON_DIR="$(realpath -m "${JSON_DIR:-$HOME/tmp_workarea/json}")"
+JSON_DIR="$(realpath -m "${JSON_DIR:-$WORKAREA/json}")"
 CLAIM_FILE="$(realpath -m "${CLAIM_FILE:-$JSON_DIR/claim.json}")"
 SIGS_FILE="$(realpath -m "${SIGS_FILE:-$JSON_DIR/sigs.json}")"
 

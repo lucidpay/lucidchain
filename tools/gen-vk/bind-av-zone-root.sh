@@ -13,6 +13,11 @@
 #      VERIFIERS_PATH (app_state.proofs.verifiers)  DEPOSIT (10000000uxlcd)
 set -euo pipefail
 
+# Temporary files stay under the work area, with or without env.sh sourced.
+WORKAREA="${WORK:-$HOME/tmp_workarea}"
+mkdir -p "$WORKAREA/tmp"
+export TMPDIR="$WORKAREA/tmp"
+
 SYS="${SYS:-plonky3-babybear-v1}"
 CLAIM="${CLAIM:-av-zone}"
 FIRST_INDEX="${FIRST_INDEX:-35}"
