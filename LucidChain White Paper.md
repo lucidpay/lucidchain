@@ -1,8 +1,7 @@
-# LucidChain: A Public Assurance Layer for Private Chains
+# LucidChain: A Post Quantum Public Assurance Layer for Private Chains
 
 Technical White Paper · Draft v1.0 · December 2026
 
-Based on the post-quantum-only runbook as of 22 December 2026
 
 ## Abstract
 

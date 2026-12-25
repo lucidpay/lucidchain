@@ -118,6 +118,25 @@ jq '.app_state.sidechain.params.auto_activate = true' "$G" > "$WORK/tmp/genesis.
 ```bash
 G=~/.lucidchain/config/genesis.json
 jq '.app_state.shield.params.assets = [{"denom": "uxlcd", "asset_id": 1}]' "$G" > "$WORK/tmp/genesis.json" && mv "$WORK/tmp/genesis.json" "$G"
+
+# can be done via governance 
+
+#GOV_ADDRESS=$(lucidchaind q auth module-account gov -o json | jq -r '.account.value.address')
+#cat << EOF > ~/tmp_workarea/json/shield-add-asset.json
+#{
+#  "messages": [{
+#    "@type": "/lucidchain.shield.v1.MsgUpdateParams",
+#    "authority": "$GOV_ADDRESS",
+#    "params": {
+#      "assets": [{"denom": "uxlcd", "asset_id": 1}],
+#      "anchor_window": 1000, "verify_gas": "3000000", "append_gas": "200000"
+#    }
+#  }],
+#  "metadata": "", "deposit": "10000000uxlcd",
+#  "title": "Register uxlcd for shielding",
+#  "summary": "Add uxlcd (asset id 1) to the shield module."
+#}
+#EOF
 ```
 
 ### Set missed checkpoints policy
