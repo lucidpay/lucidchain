@@ -1301,9 +1301,15 @@ $SW deposit --seed-file $SEED \
   --prover $PROVER --out $DEP --note-out $WORK/out/note_$STAMP.json
 
 lucidchaind tx sign $DEP --from $KEY --chain-id "$CHAIN" --output-document $WORK/json/signed_$STAMP.json
-shield_bcast $WORK/json/signed_$STAMP.json
-[ -n "$TXHASH" ] && echo "$TXHASH" > $WORK/out/last_deposit_txhash   # used by Step 2
-echo $DEP > $WORK/json/last_deposit_path               # remembered for the replay test
+BCAST_OUT=$(shield_bcast $WORK/json/signed_$STAMP.json 2>&1)
+echo "$BCAST_OUT"
+TXHASH=$(awk '$1 == "txhash" {print $2}' <<< "$BCAST_OUT")
+
+if [ -n "$TXHASH" ]; then
+  echo "$TXHASH" > $WORK/out/last_deposit_txhash
+else
+  echo "WARNING: no txhash found, last_deposit_txhash not updated" >&2
+fi
 ```
 
 
